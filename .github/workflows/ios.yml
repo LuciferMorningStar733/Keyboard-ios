@@ -3,11 +3,14 @@ on:
   push:
     branches: [native-keyboard-v1]
   workflow_dispatch:
+concurrency:
+  group: native-keyboard-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: write
 jobs:
   build-test-package:
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
