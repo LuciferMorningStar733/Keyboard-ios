@@ -47,7 +47,7 @@ final class KeyboardUITests: XCTestCase {
             attachment.name = "reference-" + page; attachment.lifetime = .keepAlways; add(attachment)
         }
         app.buttons["mic"].tap()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@", "microphone access")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format:"label CONTAINS %@", "microphone access")).firstMatch.exists)
     }
     private func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)

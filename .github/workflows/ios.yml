@@ -78,6 +78,7 @@ jobs:
             build/device.log
             build/verification.json
             build/layout-verification.json
+            build/reference-*.png
           retention-days: 30
       - name: Retain test and build evidence
         if: always()
@@ -90,6 +91,7 @@ jobs:
             build/screenshots
             build/verification.json
             build/layout-verification.json
+            build/reference-*.png
           retention-days: 30
       - name: Upload verified unsigned IPA
         uses: actions/upload-artifact@v4
@@ -99,6 +101,7 @@ jobs:
             build/RahmanKeyboard-unsigned.ipa
             build/verification.json
             build/layout-verification.json
+            build/reference-*.png
             build/SHA256SUMS.txt
           if-no-files-found: error
           retention-days: 90
@@ -107,4 +110,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="native-${GITHUB_SHA::12}"
-          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Native keyboard test build ${GITHUB_SHA::7}" --notes 'Unsigned arm64 IPA with host app and keyboard extension. Automated macOS unit/UI tests and payload inspection passed. Requires signing before installation. Physical typing accuracy, swipe quality and cross-app stability remain unverified. See README for Windows installation and entitlements.' build/RahmanKeyboard-unsigned.ipa build/verification.json build/layout-verification.json build/SHA256SUMS.txt
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Native keyboard test build ${GITHUB_SHA::7}" --notes 'Unsigned arm64 IPA with host app and keyboard extension. Automated macOS unit/UI tests and payload inspection passed. Requires signing before installation. Physical typing accuracy, swipe quality and cross-app stability remain unverified. See README for Windows installation and entitlements.' build/RahmanKeyboard-unsigned.ipa build/verification.json build/layout-verification.json build/reference-*.png build/SHA256SUMS.txt

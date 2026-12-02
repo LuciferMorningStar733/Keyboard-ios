@@ -36,8 +36,20 @@ for page, expected in reference['pages'].items():
     metrics['ordinary_key_width']=float(np.median(ordinary))
     if page=='numeric': metrics['operator_panel_height']=panel[0][3]
     else: metrics['spacebar_width']=max(b[2] for b in rows[-1])
+    def glyph_height(box):
+        x,y,w,h=box
+        roi=image[round(y*width):round((y+h)*width),round(x*width):round((x+w)*width)]
+        ink=np.all(np.abs(roi.astype(float)-np.array([250,235,224]))<=8,axis=2)
+        ys=np.nonzero(ink)[0]
+        assert len(ys)>0, (page,'missing glyph')
+        return float((ys.max()-ys.min()+1)/width)
+    metrics['digit_1_ink_height']=glyph_height(sorted(rows[0],key=lambda b:b[0])[0])
+    if page=='alphabet': metrics['letter_e_ink_height']=glyph_height(sorted(rows[1],key=lambda b:b[0])[2])
+    # Stable names let users inspect actual production captures before installing.
+    import shutil
+    shutil.copyfile(root/matches[0]['exportedFileName'],Path('build')/('reference-'+page+'.png'))
     errors={k:float(np.max(np.abs(np.array(v)-np.array(expected[k])))) for k,v in metrics.items()}
-    assert all(v<=reference['tolerance_width_fraction'] for v in errors.values()), (page,errors)
+    assert all(v <= (.006 if 'ink_height' in k else reference['tolerance_width_fraction']) for k,v in errors.items()), (page,errors)
     report['pages'][page]={'screenshot':matches[0]['exportedFileName'],'dimensions_px':[width,height],'measurements':metrics,'maximum_error_width_fraction':max(errors.values()),'passed':True}
 Path('build/layout-verification.json').write_text(json.dumps(report,indent=2))
 print(json.dumps(report,indent=2))

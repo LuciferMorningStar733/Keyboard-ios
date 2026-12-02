@@ -301,7 +301,7 @@ final class KeyboardController: UIViewController {
         let slider = UISlider(); slider.minimumValue = 240; slider.maximumValue = 420; slider.value = Float(KeyboardSettings.height); slider.accessibilityLabel = "Keyboard height"
         slider.addAction(UIAction { [weak slider] _ in if let slider = slider { KeyboardSettings.height = Double(slider.value) } }, for: .valueChanged)
         p.addArrangedSubview(slider)
-        for (title, value, set) in [("Offline autocorrection", KeyboardSettings.correction, { KeyboardSettings.correction = $0 }), ("Swipe typing", KeyboardSettings.swipe, { KeyboardSettings.swipe = $0 }), ("Keypress pop-ups", KeyboardSettings.popups, { KeyboardSettings.popups = $0 }), ("Enable Gemini correction", KeyboardSettings.ai, { KeyboardSettings.ai = $0 })] as [(String, Bool, (Bool) -> Void)] {
+        for (title, value, set) in [("Offline autocorrection", KeyboardSettings.correction, { KeyboardSettings.correction = $0 }), ("Swipe typing", KeyboardSettings.swipe, { KeyboardSettings.swipe = $0 }), ("Keypress pop-ups", KeyboardSettings.popups, { KeyboardSettings.popups = $0 }), ("Enable Gemini correction / translation", KeyboardSettings.ai, { KeyboardSettings.ai = $0 })] as [(String, Bool, (Bool) -> Void)] {
             let row = UIStackView(); row.axis = .horizontal
             let label = note(title); let toggle = UISwitch(); toggle.isOn = value; toggle.accessibilityLabel = title
             toggle.addAction(UIAction { _ in set(toggle.isOn) }, for: .valueChanged)

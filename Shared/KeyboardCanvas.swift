@@ -105,7 +105,7 @@ final class KeyboardCanvas: UIView {
             }
             let scale = bounds.width / 428
             if let symbol = symbol {
-                let side = min(r.width - 8, r.height - 8, (page == .numeric ? 32 : 27) * scale)
+                let side = min(r.width - 8, r.height - 8, 32 * scale)
                 AndroidStyle.icon(symbol, size: side).draw(in: CGRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side))
             } else if k.value == "numeric" {
                 let size = 14 * scale, h = 15 * scale
@@ -114,7 +114,7 @@ final class KeyboardCanvas: UIView {
             } else {
                 let small = ["ABC", "?123", "!?#", "=\\<"].contains(k.value)
                 let digit = k.value.count == 1 && k.value.first!.isNumber
-                let size: CGFloat = small ? 17 : page == .numeric ? (digit ? 36 : 21) : page == .alphabet && k.y == 0 ? 25 : 28
+                let size: CGFloat = small ? 17 : page == .numeric ? (digit ? 38 : 21) : page == .alphabet ? (k.y == 0 ? 29 : 32) : 28
                 drawText(label(k.value), in: r, size: size * scale)
             }
         }

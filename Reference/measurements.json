@@ -3,14 +3,147 @@
   "tolerance_width_fraction": 0.018,
   "photograph_uncertainty_width_fraction": 0.01,
   "rectification_corners_px": {
-    "alphabet": [[180,770],[956,746],[957,1184],[210,1204]],
-    "symbols": [[204,857],[921,840],[925,1240],[227,1249]],
-    "numeric": [[142,793],[895,768],[900,1186],[159,1210]]
+    "alphabet": [
+      [
+        180,
+        770
+      ],
+      [
+        956,
+        746
+      ],
+      [
+        957,
+        1184
+      ],
+      [
+        210,
+        1204
+      ]
+    ],
+    "symbols": [
+      [
+        204,
+        857
+      ],
+      [
+        921,
+        840
+      ],
+      [
+        925,
+        1240
+      ],
+      [
+        227,
+        1249
+      ]
+    ],
+    "numeric": [
+      [
+        142,
+        793
+      ],
+      [
+        895,
+        768
+      ],
+      [
+        900,
+        1186
+      ],
+      [
+        159,
+        1210
+      ]
+    ]
   },
   "pages": {
-    "alphabet": {"background_count":44,"row_centers_y":[0.045,0.154,0.265,0.3795,0.4985],"row_key_heights":[0.090,0.094,0.094,0.095,0.103],"row_counts":[10,10,9,9,6],"ordinary_key_width":0.090,"spacebar_width":0.394},
-    "symbols": {"background_count":35,"row_centers_y":[0.055,0.205,0.355,0.505],"row_key_heights":[0.110,0.110,0.110,0.110],"row_counts":[10,10,9,6],"ordinary_key_width":0.090,"spacebar_width":0.391},
-    "numeric": {"background_count":20,"row_centers_y":[0.071,0.227,0.383,0.516],"row_key_heights":[0.140,0.147,0.148,0.089],"row_counts":[4,4,4,7],"ordinary_key_width":0.230,"operator_panel_height":0.460}
+    "alphabet": {
+      "background_count": 44,
+      "row_centers_y": [
+        0.045,
+        0.154,
+        0.265,
+        0.3795,
+        0.4985
+      ],
+      "row_key_heights": [
+        0.09,
+        0.094,
+        0.094,
+        0.095,
+        0.103
+      ],
+      "row_counts": [
+        10,
+        10,
+        9,
+        9,
+        6
+      ],
+      "ordinary_key_width": 0.09,
+      "spacebar_width": 0.394,
+      "digit_1_ink_height": 0.048,
+      "letter_e_ink_height": 0.039
+    },
+    "symbols": {
+      "background_count": 35,
+      "row_centers_y": [
+        0.055,
+        0.205,
+        0.355,
+        0.505
+      ],
+      "row_key_heights": [
+        0.11,
+        0.11,
+        0.11,
+        0.11
+      ],
+      "row_counts": [
+        10,
+        10,
+        9,
+        6
+      ],
+      "ordinary_key_width": 0.09,
+      "spacebar_width": 0.391,
+      "digit_1_ink_height": 0.047
+    },
+    "numeric": {
+      "background_count": 20,
+      "row_centers_y": [
+        0.071,
+        0.227,
+        0.383,
+        0.516
+      ],
+      "row_key_heights": [
+        0.14,
+        0.147,
+        0.148,
+        0.089
+      ],
+      "row_counts": [
+        4,
+        4,
+        4,
+        7
+      ],
+      "ordinary_key_width": 0.23,
+      "operator_panel_height": 0.46,
+      "digit_1_ink_height": 0.064
+    }
   },
-  "limits": ["The iOS system bottom inset is excluded.","Fonts and symbols require visual review; this gate measures backgrounds only.","The reference pictures have perspective, glare and camera blur; a successful geometry gate does not prove pixel-exact Gboard reproduction."]
+  "limits": [
+    "The iOS system bottom inset is excluded.",
+    "Fonts and symbols require visual review; this gate measures backgrounds only.",
+    "The reference pictures have perspective, glare and camera blur; a successful geometry gate does not prove pixel-exact Gboard reproduction."
+  ],
+  "photograph_sha256": {
+    "IMG_0045(3).jpeg": "c40094821c8e2eb67d2341bd8ba019d129f1cf578485b38ad6b17ad2d8926ee2",
+    "IMG_0046(3).jpeg": "003d2d4c3a1b2e402e5389da1427aebe99b837a544377d612fe5e3af24823c24",
+    "IMG_0047(3).jpeg": "5489f444b96fdd207e736d703e3dffaeb85413ba5d1311d9f2f5754db05c0e18"
+  }
 }
