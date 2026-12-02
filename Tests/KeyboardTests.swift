@@ -19,7 +19,7 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(alphabet.filter { $0.y == 99.5/560 }.map(\.value), Array("qwertyuiop").map(String.init))
         XCTAssertEqual(alphabet.first { $0.value == "a" }!.x, 0.05, accuracy: 0.0001)
         XCTAssertEqual(alphabet.first { $0.value == "space" }!.width, 0.40, accuracy: 0.0001)
-        XCTAssertEqual(ReferenceLayout.keys(.symbols).filter { $0.y == 99.5/5605 }.map(\.value), ["@", "#", "₹", "_", "&", "-", "+", "(", ")", "/"])
+        XCTAssertEqual(ReferenceLayout.keys(.symbols).filter { $0.y == 130.0/560 }.map(\.value), ["@", "#", "₹", "_", "&", "-", "+", "(", ")", "/"])
         let numeric = ReferenceLayout.keys(.numeric)
         XCTAssertEqual(numeric.first { $0.value == "7" }!.y, 0.55)
         XCTAssertEqual(numeric.first { $0.value == "0" }!.x, 0.38, accuracy: 0.0001)
