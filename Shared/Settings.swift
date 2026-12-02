@@ -5,7 +5,10 @@ import Security
 /// No typed-document history is stored.
 enum KeyboardSettings {
     static let group = "group.com.rahman.keyboard"
-    static var store: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
+    static var store: UserDefaults {
+        guard FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group) != nil else { return .standard }
+        return UserDefaults(suiteName: group) ?? .standard
+    }
     static var height: Double {
         get { let v = store.double(forKey: "height"); return v == 0 ? 284 : min(420, max(240, v)) }
         set { store.set(min(420, max(240, newValue)), forKey: "height") }

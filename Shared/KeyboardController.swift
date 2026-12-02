@@ -32,6 +32,7 @@ final class KeyboardController: UIViewController {
     private var suggestions: [String] = []
     private var revision = 0
     private var pendingSwipe = false
+    private var swipeWord: String?
     private var bufferedKeys: [String] = []
     private var undo: (original: String, corrected: String, suffix: String)?
     private var lastShift = Date.distantPast
@@ -110,6 +111,10 @@ final class KeyboardController: UIViewController {
     func key(_ value: String) {
         if pendingSwipe { bufferedKeys.append(value); return }
         revision += 1
+        if let word = swipeWord {
+            if value.count == 1 && value.first?.isLetter == true && bridge.before()?.hasSuffix(word) == true { bridge.insert(" ") }
+            if !["shift", "?123", "!?#", "=\\<", "ABC", "numeric", "emoji"].contains(value) { swipeWord = nil }
+        }
         switch value {
         case "shift":
             if Date().timeIntervalSince(lastShift) < 0.35 { canvas.capsLocked.toggle(); canvas.shifted = canvas.capsLocked }
@@ -200,7 +205,7 @@ final class KeyboardController: UIViewController {
                 if self.bridge.before() == before && self.bridge.after() == after && self.bridge.selected() == selected, let first = words.first {
                     if let last = before?.last, last.isLetter { self.bridge.insert(" ") }
                     let word = uppercase ? LanguageEngine.matchCase(first, "A") : first
-                    self.bridge.insert(word)
+                    self.bridge.insert(word); self.swipeWord = word
                     self.showSuggestions(words.map { uppercase ? LanguageEngine.matchCase($0, "A") : $0 })
                     self.canvas.shifted = self.canvas.capsLocked; self.undo = nil
                 }

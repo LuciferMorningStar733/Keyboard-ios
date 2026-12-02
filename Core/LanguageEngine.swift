@@ -5,7 +5,7 @@ public struct RankedWord: Equatable {
     public let score: Double
 }
 
-/// Small immutable offline model. Edits are bounded to distance one; platform
+/// Small immutable offline model. Edits are bounded to distance two with a compact delete index; platform
 /// spelling guesses supplement this on a serial worker, never in touch callbacks.
 public final class LanguageEngine {
     public let frequencies: [String: Int]

@@ -17,8 +17,12 @@ targets:
   RahmanKeyboard:
     type: application
     platform: iOS
-    sources: [App, Shared, Core]
-    resources: [Resources]
+    sources:
+      - path: App
+      - path: Shared
+      - path: Core
+      - path: Resources
+        buildPhase: resources
     info:
       path: App/Info.plist
       properties:
@@ -40,8 +44,12 @@ targets:
   KeyboardExtension:
     type: app-extension
     platform: iOS
-    sources: [Keyboard, Shared, Core]
-    resources: [Resources]
+    sources:
+      - path: Keyboard
+      - path: Shared
+      - path: Core
+      - path: Resources
+        buildPhase: resources
     info:
       path: Keyboard/Info.plist
       properties:
@@ -67,8 +75,11 @@ targets:
   CoreTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [Tests, Core]
-    resources: [Resources]
+    sources:
+      - path: Tests
+      - path: Core
+      - path: Resources
+        buildPhase: resources
     dependencies:
       - target: RahmanKeyboard
     settings:
