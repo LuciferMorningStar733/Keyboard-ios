@@ -1,0 +1,5 @@
+.DS_Store
+build/
+*.xcodeproj/
+*.xcresult/
+__pycache__/

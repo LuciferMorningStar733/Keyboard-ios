@@ -1,0 +1,94 @@
+name: RahmanKeyboard
+options:
+  bundleIdPrefix: com.rahman
+  deploymentTarget:
+    iOS: '16.0'
+settings:
+  base:
+    SWIFT_VERSION: '5.0'
+    TARGETED_DEVICE_FAMILY: '1'
+    CODE_SIGNING_ALLOWED: NO
+    MARKETING_VERSION: '1.0.0'
+    CURRENT_PROJECT_VERSION: '1'
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    GENERATE_INFOPLIST_FILE: YES
+    CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER: YES
+targets:
+  RahmanKeyboard:
+    type: application
+    platform: iOS
+    sources: [App, Shared, Core]
+    resources: [Resources]
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Rahman Keyboard
+        SharedKeychainGroup: "$(AppIdentifierPrefix)com.rahman.keyboard.keys"
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+    entitlements:
+      path: App/App.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.rahman.keyboard]
+        keychain-access-groups: ['$(AppIdentifierPrefix)com.rahman.keyboard.keys']
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rahman.keyboard
+    dependencies:
+      - target: KeyboardExtension
+        embed: true
+  KeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources: [Keyboard, Shared, Core]
+    resources: [Resources]
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Rahman Keyboard
+        SharedKeychainGroup: "$(AppIdentifierPrefix)com.rahman.keyboard.keys"
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: '$(PRODUCT_MODULE_NAME).KeyboardViewController'
+          NSExtensionAttributes:
+            IsASCIICapable: true
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-IN
+            RequestsOpenAccess: true
+    entitlements:
+      path: Keyboard/Keyboard.entitlements
+      properties:
+        com.apple.security.application-groups: [group.com.rahman.keyboard]
+        keychain-access-groups: ['$(AppIdentifierPrefix)com.rahman.keyboard.keys']
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rahman.keyboard.extension
+        APPLICATION_EXTENSION_API_ONLY: YES
+  CoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests, Core]
+    resources: [Resources]
+    dependencies:
+      - target: RahmanKeyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rahman.keyboard.tests
+  KeyboardUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: RahmanKeyboard
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rahman.keyboard.uitests
+schemes:
+  RahmanKeyboard:
+    build:
+      targets:
+        RahmanKeyboard: all
+        KeyboardExtension: all
+    test:
+      targets: [CoreTests, KeyboardUITests]
+      gatherCoverageData: true

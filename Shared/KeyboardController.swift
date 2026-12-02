@@ -1,0 +1,306 @@
+import UIKit
+
+final class TextBridge {
+    var before: () -> String? = { nil }
+    var after: () -> String? = { nil }
+    var selected: () -> String? = { nil }
+    var insert: (String) -> Void = { _ in }
+    var delete: () -> Void = {}
+    var move: (Int) -> Void = { _ in }
+    var fullAccess: () -> Bool = { false }
+    var allowsCorrection: () -> Bool = { true }
+    var allowsCapitalization: () -> Bool = { true }
+    var nextKeyboard: () -> Void = {}
+    var returnLabel: () -> String = { "↵" }
+    var heightChanged: (CGFloat) -> Void = { _ in }
+}
+
+final class KeyboardController: UIViewController {
+    let bridge: TextBridge
+    let canvas = KeyboardCanvas()
+    private let toolbar = UIStackView()
+    private let suggestionBar = UIStackView()
+    private let stack = UIStackView()
+    private let status = UILabel()
+    private var panel: UIView?
+    private let worker = DispatchQueue(label: "com.rahman.keyboard.language", qos: .userInitiated)
+    private var engine: LanguageEngine?
+    private let checker = UITextChecker()
+    private var language = "en_GB"
+    private var supplemental = Set<String>()
+    private var suggestions: [String] = []
+    private var revision = 0
+    private var pendingSwipe = false
+    private var bufferedKeys: [String] = []
+    private var undo: (original: String, corrected: String, suffix: String)?
+    private var lastShift = Date.distantPast
+    private var aiTask: Task<Void, Never>?
+    private var aiResult: (original: String, result: String, selected: Bool, before: String?, after: String?)?
+    private let clips = ClipboardStore()
+    private var suggestionWork: DispatchWorkItem?
+    init(bridge: TextBridge) { self.bridge = bridge; super.init(nibName: nil, bundle: nil) }
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+    deinit { aiTask?.cancel(); suggestionWork?.cancel() }
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 1)
+        stack.axis = .vertical; stack.spacing = 0; stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo: view.topAnchor), stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor), stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
+        toolbar.axis = .horizontal; toolbar.distribution = .fillEqually
+        for (label, action) in [("▦", "tools"), ("▣", "clipboard"), ("AI", "ai"), ("⚙", "settings"), ("🌐", "next")] {
+            toolbar.addArrangedSubview(button(label, id: action) { [weak self] in self?.tool(action) })
+        }
+        stack.addArrangedSubview(toolbar); toolbar.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        suggestionBar.axis = .horizontal; suggestionBar.distribution = .fillEqually
+        stack.addArrangedSubview(suggestionBar); suggestionBar.heightAnchor.constraint(equalToConstant: 31).isActive = true
+        stack.addArrangedSubview(canvas)
+        status.textColor = .white; status.font = .systemFont(ofSize: 11); status.textAlignment = .center; status.numberOfLines = 2
+        stack.addArrangedSubview(status); status.heightAnchor.constraint(equalToConstant: 0).isActive = true
+        canvas.onKey = { [weak self] in self?.key($0) }
+        canvas.onSwipe = { [weak self] in self?.swipe($0) }
+        canvas.onCursor = { [weak self] offset in self?.bridge.move(offset); self?.contextChanged() }
+        language = UITextChecker.availableLanguages.contains("en_IN") ? "en_IN" : UITextChecker.availableLanguages.contains("en_GB") ? "en_GB" : "en_US"
+        reloadSettings()
+        worker.async { [weak self] in
+            guard let url = Bundle.main.url(forResource: "en", withExtension: "txt"), let text = try? String(contentsOf: url) else { return }
+            let engine = LanguageEngine(text: text)
+            DispatchQueue.main.async { self?.engine = engine; self?.refreshSuggestions() }
+        }
+    }
+    func addLexicon(_ words: [String]) { supplemental.formUnion(words.map { $0.lowercased() }) }
+    func reloadSettings() {
+        canvas.popups = KeyboardSettings.popups; canvas.swipeEnabled = KeyboardSettings.swipe
+        bridge.heightChanged(CGFloat(KeyboardSettings.height))
+        canvas.returnLabel = bridge.returnLabel()
+        updateShift(); refreshSuggestions()
+    }
+    func contextChanged() {
+        revision += 1
+        if let u = undo, bridge.before()?.hasSuffix(u.corrected + u.suffix) != true { undo = nil }
+        updateShift(); refreshSuggestions()
+    }
+    private func button(_ title: String, id: String, action: @escaping () -> Void) -> UIButton {
+        let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.setTitleColor(.white, for: .normal)
+        b.titleLabel?.font = .systemFont(ofSize: 17); b.accessibilityIdentifier = id
+        b.addAction(UIAction { _ in action() }, for: .touchUpInside)
+        return b
+    }
+    private func updateShift() {
+        guard !canvas.capsLocked else { return }
+        guard bridge.allowsCapitalization() else { canvas.shifted = false; return }
+        let before = bridge.before() ?? ""
+        let trimmed = before.trimmingCharacters(in: .whitespaces)
+        canvas.shifted = before.isEmpty || before.hasSuffix("\n") || (before.last?.isWhitespace == true && [".", "!", "?"].contains(trimmed.last.map(String.init) ?? ""))
+    }
+    func key(_ value: String) {
+        if pendingSwipe { bufferedKeys.append(value); return }
+        revision += 1
+        switch value {
+        case "shift":
+            if Date().timeIntervalSince(lastShift) < 0.35 { canvas.capsLocked.toggle(); canvas.shifted = canvas.capsLocked }
+            else { canvas.capsLocked = false; canvas.shifted.toggle() }
+            lastShift = Date(); return
+        case "?123", "!?#": canvas.page = .symbols; return
+        case "=\\<": canvas.page = .more; return
+        case "ABC": canvas.page = .alphabet; return
+        case "numeric": canvas.page = .numeric; return
+        case "emoji": canvas.page = .emoji; return
+        case "delete":
+            if let u = undo, bridge.selected() == nil, bridge.before()?.hasSuffix(u.corrected + u.suffix) == true {
+                for _ in (u.corrected + u.suffix) { bridge.delete() }; bridge.insert(u.original)
+            } else { bridge.delete() }
+            undo = nil
+        case "space": insertBoundary(" ")
+        case "return": insertBoundary("\n")
+        default:
+            undo = nil
+            if [".", ",", "!", "?", ";", ":"].contains(value), canvas.page != .numeric { insertBoundary(value) }
+            else {
+                bridge.insert(canvas.shifted && value.first?.isLetter == true ? value.uppercased() : value)
+                if !canvas.capsLocked { canvas.shifted = false }
+            }
+        }
+        refreshSuggestions()
+    }
+    private func insertBoundary(_ boundary: String) {
+        let before = bridge.before() ?? ""
+        let word = LanguageEngine.currentWord(before)
+        undo = nil
+        if KeyboardSettings.correction && bridge.allowsCorrection() && bridge.selected() == nil && !supplemental.contains(word.lowercased()),
+           let correction = engine?.correction(for: word), correction != word {
+            for _ in word { bridge.delete() }; bridge.insert(correction)
+            undo = (word, correction, boundary)
+        }
+        bridge.insert(boundary); updateShift()
+    }
+    private func refreshSuggestions() {
+        revision += 1; let ticket = revision
+        let before = bridge.before() ?? "", word = LanguageEngine.currentWord(before)
+        let previous = before.dropLast(word.count).split(whereSeparator: { !$0.isLetter && $0 != "'" }).last.map(String.init) ?? ""
+        suggestionWork?.cancel()
+        guard let model = engine else { showSuggestions([]); return }
+        let language = language, checker = checker
+        let job = DispatchWorkItem { [weak self] in
+            var results = model.suggestions(for: word, previous: previous)
+            if word.count > 1, word.count <= 32, word.allSatisfy({ $0.isLetter || $0 == "'" }) {
+                let range = NSRange(location: 0, length: (word as NSString).length)
+                let guesses = checker.guesses(forWordRange: range, in: word, language: language) ?? []
+                let completions = checker.completions(forPartialWordRange: range, in: word, language: language) ?? []
+                results += guesses.prefix(2) + completions.prefix(2)
+            }
+            var seen = Set<String>()
+            let unique = results.filter { seen.insert($0.lowercased()).inserted }
+            DispatchQueue.main.async {
+                guard let self = self, self.revision == ticket else { return }
+                self.showSuggestions(Array(unique.prefix(3)))
+            }
+        }
+        suggestionWork = job; worker.asyncAfter(deadline: .now() + 0.025, execute: job)
+    }
+    private func showSuggestions(_ words: [String]) {
+        suggestions = words
+        for v in suggestionBar.arrangedSubviews { suggestionBar.removeArrangedSubview(v); v.removeFromSuperview() }
+        for w in words { suggestionBar.addArrangedSubview(button(w, id: "suggestion_\(w)") { [weak self] in self?.choose(w) }) }
+    }
+    private func choose(_ word: String) {
+        guard !pendingSwipe else { return }
+        let before = bridge.before() ?? ""
+        let current = LanguageEngine.currentWord(before)
+        for _ in current { bridge.delete() }
+        bridge.insert(word + " "); undo = nil; updateShift(); refreshSuggestions()
+    }
+    private func swipe(_ path: [StrokePoint]) {
+        guard let engine = engine, !pendingSwipe else { return }
+        pendingSwipe = true
+        let before = bridge.before(), after = bridge.after(), selected = bridge.selected()
+        let uppercase = canvas.shifted
+        worker.async { [weak self] in
+            let words = engine.swipe(path)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.pendingSwipe = false
+                if self.bridge.before() == before && self.bridge.after() == after && self.bridge.selected() == selected, let first = words.first {
+                    if let last = before?.last, last.isLetter { self.bridge.insert(" ") }
+                    let word = uppercase ? LanguageEngine.matchCase(first, "A") : first
+                    self.bridge.insert(word)
+                    self.showSuggestions(words.map { uppercase ? LanguageEngine.matchCase($0, "A") : $0 })
+                    self.canvas.shifted = self.canvas.capsLocked; self.undo = nil
+                }
+                let buffered = self.bufferedKeys; self.bufferedKeys = []
+                buffered.forEach { self.key($0) }
+            }
+        }
+    }
+    private func tool(_ action: String) {
+        switch action {
+        case "next": bridge.nextKeyboard()
+        case "tools": showTools()
+        case "settings": showSettings()
+        case "clipboard": showClipboard()
+        case "ai": showAI()
+        default: break
+        }
+    }
+    private func makePanel(_ title: String) -> UIStackView {
+        panel?.removeFromSuperview()
+        let backdrop = UIView(); backdrop.backgroundColor = UIColor(red: 0.12, green: 0.13, blue: 0.17, alpha: 1)
+        backdrop.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(backdrop)
+        NSLayoutConstraint.activate([backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor), backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor), backdrop.topAnchor.constraint(equalTo: view.topAnchor), backdrop.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
+        let close = button("\(title)  ·  Done", id: "panelDone") { [weak self] in self?.panel?.removeFromSuperview(); self?.panel = nil; self?.reloadSettings() }
+        let scroll = UIScrollView(); scroll.translatesAutoresizingMaskIntoConstraints = false; backdrop.addSubview(scroll)
+        NSLayoutConstraint.activate([scroll.leadingAnchor.constraint(equalTo: backdrop.leadingAnchor, constant: 10), scroll.trailingAnchor.constraint(equalTo: backdrop.trailingAnchor, constant: -10), scroll.topAnchor.constraint(equalTo: backdrop.topAnchor), scroll.bottomAnchor.constraint(equalTo: backdrop.bottomAnchor)])
+        let items = UIStackView(); items.axis = .vertical; items.spacing = 8; items.translatesAutoresizingMaskIntoConstraints = false; scroll.addSubview(items)
+        NSLayoutConstraint.activate([items.leadingAnchor.constraint(equalTo: scroll.contentLayoutGuide.leadingAnchor), items.trailingAnchor.constraint(equalTo: scroll.contentLayoutGuide.trailingAnchor), items.topAnchor.constraint(equalTo: scroll.contentLayoutGuide.topAnchor), items.bottomAnchor.constraint(equalTo: scroll.contentLayoutGuide.bottomAnchor, constant: -8), items.widthAnchor.constraint(equalTo: scroll.frameLayoutGuide.widthAnchor)])
+        items.addArrangedSubview(close); close.heightAnchor.constraint(equalToConstant: 36).isActive = true
+        panel = backdrop; return items
+    }
+    private func note(_ text: String) -> UILabel {
+        let l = UILabel(); l.text = text; l.textColor = .lightGray; l.font = .systemFont(ofSize: 13); l.numberOfLines = 0; return l
+    }
+    private func showTools() {
+        let p = makePanel("Tools")
+        for (title, action) in [("123 · Numeric keypad", "numeric"), ("☻ · Emoji", "emoji"), ("▣ · Clipboard", "clipboard"), ("AI · Correct text", "ai"), ("⚙ · Settings", "settings")] {
+            p.addArrangedSubview(button(title, id: "tool_\(action)") { [weak self] in
+                if action == "numeric" || action == "emoji" { self?.canvas.page = action == "numeric" ? .numeric : .emoji; self?.panel?.removeFromSuperview(); self?.panel = nil }
+                else { self?.tool(action) }
+            })
+        }
+    }
+    private func showSettings() {
+        let p = makePanel("Settings")
+        p.addArrangedSubview(note("English (India) · Offline typing. Height: \(Int(KeyboardSettings.height)) pt"))
+        let slider = UISlider(); slider.minimumValue = 240; slider.maximumValue = 420; slider.value = Float(KeyboardSettings.height); slider.accessibilityLabel = "Keyboard height"
+        slider.addAction(UIAction { [weak self, weak slider] _ in if let slider = slider { KeyboardSettings.height = Double(slider.value); self?.bridge.heightChanged(CGFloat(slider.value)) } }, for: .valueChanged)
+        p.addArrangedSubview(slider)
+        for (title, value, set) in [("Offline autocorrection", KeyboardSettings.correction, { KeyboardSettings.correction = $0 }), ("Swipe typing", KeyboardSettings.swipe, { KeyboardSettings.swipe = $0 }), ("Keypress pop-ups", KeyboardSettings.popups, { KeyboardSettings.popups = $0 }), ("Enable Gemini correction", KeyboardSettings.ai, { KeyboardSettings.ai = $0 })] as [(String, Bool, (Bool) -> Void)] {
+            let row = UIStackView(); row.axis = .horizontal
+            let label = note(title); let toggle = UISwitch(); toggle.isOn = value; toggle.accessibilityLabel = title
+            toggle.addAction(UIAction { _ in set(toggle.isOn) }, for: .valueChanged)
+            row.addArrangedSubview(label); row.addArrangedSubview(toggle); p.addArrangedSubview(row)
+        }
+        p.addArrangedSubview(note("Configure your Gemini API key in the Rahman Keyboard app. Network correction runs only when you tap Send to Gemini. Full Access is needed for Gemini and clipboard import."))
+    }
+    private func showClipboard() {
+        clips.reload()
+        let p = makePanel("Clipboard")
+        p.addArrangedSubview(note("Tap to paste. Pin keeps an entry. Import reads the current clipboard only when tapped; iOS may ask permission. iOS does not allow background clipboard monitoring."))
+        p.addArrangedSubview(button("Import current clipboard", id: "importClipboard") { [weak self] in
+            guard let self = self else { return }
+            guard self.bridge.fullAccess() else { self.showMessage("Enable Allow Full Access in iOS keyboard settings to import clipboard text."); return }
+            if let text = UIPasteboard.general.string { self.clips.add(text, shared: true); self.showClipboard() }
+        })
+        p.addArrangedSubview(button("Clear unpinned", id: "clearClipboard") { [weak self] in
+            guard let self = self else { return }; self.clips.entries.removeAll { !$0.pinned }; self.clips.save(shared: self.bridge.fullAccess()); self.showClipboard()
+        })
+        for entry in clips.entries {
+            let row = UIStackView(); row.axis = .horizontal; row.spacing = 8
+            let paste = button(String(entry.text.prefix(80)), id: "clip_\(entry.id)") { [weak self] in self?.bridge.insert(entry.text); self?.contextChanged() }
+            paste.titleLabel?.numberOfLines = 2; paste.contentHorizontalAlignment = .left
+            row.addArrangedSubview(paste)
+            row.addArrangedSubview(button(entry.pinned ? "Unpin" : "Pin", id: "pin_\(entry.id)") { [weak self] in
+                guard let self = self, let i = self.clips.entries.firstIndex(where: { $0.id == entry.id }) else { return }; self.clips.entries[i].pinned.toggle(); self.clips.save(shared: self.bridge.fullAccess()); self.showClipboard()
+            })
+            row.addArrangedSubview(button("×", id: "remove_\(entry.id)") { [weak self] in
+                guard let self = self else { return }; self.clips.entries.removeAll { $0.id == entry.id }; self.clips.save(shared: self.bridge.fullAccess()); self.showClipboard()
+            })
+            p.addArrangedSubview(row)
+        }
+    }
+    private func showMessage(_ message: String) { let p = makePanel("Keyboard"); p.addArrangedSubview(note(message)) }
+    private func showAI() {
+        let p = makePanel("Gemini correction")
+        guard KeyboardSettings.ai else { p.addArrangedSubview(note("Enable Gemini correction in keyboard settings, then add your API key in the app.")); return }
+        guard bridge.fullAccess() else { p.addArrangedSubview(note("Enable Allow Full Access for network correction.")); return }
+        let selected = bridge.selected()
+        let text = selected ?? String((bridge.before() ?? "").suffix(4000))
+        guard !text.isEmpty else { p.addArrangedSubview(note("Type or select text first.")); return }
+        let before = bridge.before(), after = bridge.after()
+        p.addArrangedSubview(note("The following text will be sent to Google using your key. Review the result before applying it."))
+        p.addArrangedSubview(note(text))
+        let send = button("Send to Gemini", id: "sendGemini") { [weak self] in
+            guard let self = self, self.aiTask == nil else { return }
+            self.showMessage("Correcting… You can keep typing; results will never overwrite changed text.")
+            self.aiTask = Task { [weak self] in
+                guard let self = self else { return }
+                do {
+                    let result = try await GeminiClient.correct(text, key: APIKeyStore.load(), model: KeyboardSettings.model)
+                    guard !Task.isCancelled else { return }
+                    self.aiResult = (text, result, selected != nil, before, after)
+                    let panel = self.makePanel("Gemini result"); panel.addArrangedSubview(self.note(result))
+                    panel.addArrangedSubview(self.button("Apply correction", id: "applyGemini") { [weak self] in self?.applyAI() })
+                } catch { self.showMessage(error.localizedDescription) }
+                self.aiTask = nil
+            }
+        }
+        p.addArrangedSubview(send)
+    }
+    private func applyAI() {
+        guard let r = aiResult, bridge.before() == r.before, bridge.after() == r.after,
+              r.selected ? bridge.selected() == r.original : bridge.selected() == nil && bridge.before()?.hasSuffix(r.original) == true else {
+            showMessage("The text or cursor changed. Run correction again."); return
+        }
+        if !r.selected { for _ in r.original { bridge.delete() } }
+        bridge.insert(r.result); aiResult = nil; panel?.removeFromSuperview(); panel = nil; contextChanged()
+    }
+}

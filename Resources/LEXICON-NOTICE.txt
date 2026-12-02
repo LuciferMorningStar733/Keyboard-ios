@@ -1,0 +1,11 @@
+English word-frequency data adapted from FrequencyWords by Hermit Dave,
+https://github.com/hermitdave/FrequencyWords, revision
+525f9b560de45753a5ea01069454e72e9aa541c6, content/2018/en/en_50k.txt.
+Source corpus: OpenSubtitles 2018 (OPUS), https://opus.nlpl.eu/OpenSubtitles2018.php.
+Data license: Creative Commons Attribution-ShareAlike 4.0 International,
+https://creativecommons.org/licenses/by-sa/4.0/.
+Changes: filtered to ASCII English words <=24 characters, sorted deterministically,
+added an original English (India) supplement. The adapted en.txt is distributed
+under CC-BY-SA-4.0. No endorsement by the original authors is implied.
+See lexicon-manifest.json for exact source and bundled SHA-256 digests.
+The application code is separately MIT licensed.

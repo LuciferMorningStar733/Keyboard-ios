@@ -1,0 +1,72 @@
+name: Native iOS keyboard — build and verify
+on:
+  push:
+    branches: [native-keyboard-v1]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build-test-package:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          xcodebuild -version
+          brew install xcodegen
+          xcodegen --version
+          xcodegen generate
+      - name: Create iPhone simulator
+        run: |
+          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS")]; print(sorted(r,key=lambda x:tuple(map(int,x["version"].split("."))))[-1]["identifier"])')
+          DEVICE=$(xcrun simctl create 'Keyboard iPhone 14 Plus' com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus "$RUNTIME")
+          echo "SIMULATOR_ID=$DEVICE" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE"
+          xcrun simctl bootstatus "$DEVICE" -b
+      - name: Unit, input ordering, language and UI tests
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild test -project RahmanKeyboard.xcodeproj -scheme RahmanKeyboard -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult CODE_SIGNING_ALLOWED=NO | tee build/test.log
+      - name: Build unsigned arm64 host and extension
+        run: |
+          set -o pipefail
+          xcodebuild build -project RahmanKeyboard.xcodeproj -scheme RahmanKeyboard -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/device CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO | tee build/device.log
+          mkdir -p build/package/Payload
+          cp -R build/device/Build/Products/Release-iphoneos/RahmanKeyboard.app build/package/Payload/
+          cd build/package
+          zip -qry ../RahmanKeyboard-unsigned.ipa Payload
+      - name: Verify IPA contents and checksums
+        run: |
+          python3 scripts/verify_ipa.py build/RahmanKeyboard-unsigned.ipa > build/verification.json
+          cat build/verification.json
+          shasum -a 256 build/RahmanKeyboard-unsigned.ipa > build/SHA256SUMS.txt
+          xcrun xcresulttool export attachments --path build/Tests.xcresult --output-path build/screenshots || true
+      - name: Retain test and build evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: keyboard-build-evidence
+          path: |
+            build/*.log
+            build/Tests.xcresult
+            build/screenshots
+            build/verification.json
+          retention-days: 30
+      - name: Upload verified unsigned IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: RahmanKeyboard-unsigned
+          path: |
+            build/RahmanKeyboard-unsigned.ipa
+            build/verification.json
+            build/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Publish downloadable test build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="native-${GITHUB_SHA::12}"
+          gh release create "$TAG" --target "$GITHUB_SHA" --prerelease --title "Native keyboard test build ${GITHUB_SHA::7}" --notes 'Unsigned arm64 IPA with host app and keyboard extension. Automated macOS unit/UI tests and payload inspection passed. Requires signing before installation. Physical typing accuracy, swipe quality and cross-app stability remain unverified. See README for Windows installation and entitlements.' build/RahmanKeyboard-unsigned.ipa build/verification.json build/SHA256SUMS.txt
