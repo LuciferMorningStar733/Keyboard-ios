@@ -29,6 +29,12 @@ targets:
         CFBundleDisplayName: Rahman Keyboard
         SharedKeychainGroup: "$(AppIdentifierPrefix)com.rahman.keyboard.keys"
         UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+          UISceneConfigurations:
+            UIWindowSceneSessionRoleApplication:
+              - UISceneConfigurationName: Default Configuration
+                UISceneDelegateClassName: '$(PRODUCT_MODULE_NAME).SceneDelegate'
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
     entitlements:
       path: App/App.entitlements

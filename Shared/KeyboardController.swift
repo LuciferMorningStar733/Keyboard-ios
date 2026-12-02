@@ -12,6 +12,7 @@ final class TextBridge {
     var allowsCapitalization: () -> Bool = { true }
     var nextKeyboard: () -> Void = {}
     var returnLabel: () -> String = { "↵" }
+    var documentID: () -> String = { "preview" }
     var heightChanged: (CGFloat) -> Void = { _ in }
 }
 
@@ -31,9 +32,10 @@ final class KeyboardController: UIViewController {
     private var supplemental = Set<String>()
     private var suggestions: [String] = []
     private var revision = 0
-    private var pendingSwipe = false
+    private var pendingInput = false
     private var swipeWord: String?
-    private var bufferedKeys: [String] = []
+    private enum PendingEvent { case key(String), swipe([StrokePoint]), suggestion(String) }
+    private var bufferedKeys: [(PendingEvent, String)] = []
     private var undo: (original: String, corrected: String, suffix: String)?
     private var lastShift = Date.distantPast
     private var aiTask: Task<Void, Never>?
@@ -109,7 +111,7 @@ final class KeyboardController: UIViewController {
         canvas.shifted = before.isEmpty || before.hasSuffix("\n") || (before.last?.isWhitespace == true && [".", "!", "?"].contains(trimmed.last.map(String.init) ?? ""))
     }
     func key(_ value: String) {
-        if pendingSwipe { bufferedKeys.append(value); return }
+        if pendingInput { bufferedKeys.append((.key(value), bridge.documentID())); return }
         revision += 1
         if let word = swipeWord {
             if value.count == 1 && value.first?.isLetter == true && bridge.before()?.hasSuffix(word) == true { bridge.insert(" ") }
@@ -120,10 +122,10 @@ final class KeyboardController: UIViewController {
             if Date().timeIntervalSince(lastShift) < 0.35 { canvas.capsLocked.toggle(); canvas.shifted = canvas.capsLocked }
             else { canvas.capsLocked = false; canvas.shifted.toggle() }
             lastShift = Date(); return
-        case "?123", "!?#": canvas.page = .symbols; return
-        case "=\\<": canvas.page = .more; return
-        case "ABC": canvas.page = .alphabet; return
-        case "numeric": canvas.page = .numeric; return
+        case "?123", "!?#": canvas.page = .symbols; refreshSuggestions(); return
+        case "=\\<": canvas.page = .more; refreshSuggestions(); return
+        case "ABC": canvas.page = .alphabet; refreshSuggestions(); return
+        case "numeric": canvas.page = .numeric; refreshSuggestions(); return
         case "emoji": canvas.page = .emoji; return
         case "delete":
             if let u = undo, bridge.selected() == nil, bridge.before()?.hasSuffix(u.corrected + u.suffix) == true {
@@ -144,14 +146,38 @@ final class KeyboardController: UIViewController {
     }
     private func insertBoundary(_ boundary: String) {
         let before = bridge.before() ?? ""
+        let after = bridge.after(), selected = bridge.selected(), documentID = bridge.documentID()
         let word = LanguageEngine.currentWord(before)
         undo = nil
-        if KeyboardSettings.correction && bridge.allowsCorrection() && bridge.selected() == nil && !supplemental.contains(word.lowercased()),
-           let correction = engine?.correction(for: word, previous: before.dropLast(word.count).split(whereSeparator: { !$0.isLetter }).last.map(String.init) ?? ""), correction != word {
-            for _ in word { bridge.delete() }; bridge.insert(correction)
-            undo = (word, correction, boundary)
+        guard KeyboardSettings.correction, bridge.allowsCorrection(), selected == nil,
+              !supplemental.contains(word.lowercased()), !word.isEmpty, let model = engine else {
+            bridge.insert(boundary); updateShift(); return
         }
-        bridge.insert(boundary); updateShift()
+        // Corrections never block the touch thread. Later thumb input waits in
+        // sequence until this edit is committed, avoiding space/letter races.
+        pendingInput = true
+        let previous = before.dropLast(word.count).split(whereSeparator: { !$0.isLetter }).last.map(String.init) ?? ""
+        worker.async { [weak self] in
+            let correction = model.correction(for: word, previous: previous)
+            DispatchQueue.main.async {
+                guard let self = self else { return }
+                self.pendingInput = false
+                if self.bridge.documentID() == documentID && self.bridge.before() == before && self.bridge.after() == after && self.bridge.selected() == selected {
+                    if let correction = correction, correction != word {
+                        for _ in word { self.bridge.delete() }; self.bridge.insert(correction)
+                        self.undo = (word, correction, boundary)
+                    }
+                    self.bridge.insert(boundary); self.updateShift(); self.refreshSuggestions()
+                }
+                self.drainBufferedKeys()
+            }
+        }
+    }
+    private func drainBufferedKeys() {
+        let buffered = bufferedKeys; bufferedKeys = []
+        for (event, document) in buffered where bridge.documentID() == document {
+            switch event { case .key(let key): self.key(key); case .swipe(let path): self.swipe(path); case .suggestion(let word): self.choose(word) }
+        }
     }
     private func refreshSuggestions() {
         revision += 1; let ticket = revision
@@ -180,37 +206,37 @@ final class KeyboardController: UIViewController {
     private func showSuggestions(_ words: [String]) {
         suggestions = words
         let before = bridge.before() ?? ""
-        let show = !words.isEmpty && !before.isEmpty && (before.last?.isLetter == true || before.last?.isWhitespace == true)
+        let show = canvas.page == .alphabet && !words.isEmpty && !before.isEmpty && (before.last?.isLetter == true || before.last?.isWhitespace == true)
         suggestionBar.isHidden = !show; defaultTools.isHidden = show
         for v in suggestionBar.arrangedSubviews { suggestionBar.removeArrangedSubview(v); v.removeFromSuperview() }
         for w in words { suggestionBar.addArrangedSubview(button(w, id: "suggestion_\(w)") { [weak self] in self?.choose(w) }) }
     }
     private func choose(_ word: String) {
-        guard !pendingSwipe else { return }
+        if pendingInput { bufferedKeys.append((.suggestion(word), bridge.documentID())); return }
         let before = bridge.before() ?? ""
         let current = LanguageEngine.currentWord(before)
         for _ in current { bridge.delete() }
         bridge.insert(word + " "); undo = nil; updateShift(); refreshSuggestions()
     }
     private func swipe(_ path: [StrokePoint]) {
-        guard let engine = engine, !pendingSwipe else { return }
-        pendingSwipe = true
-        let before = bridge.before(), after = bridge.after(), selected = bridge.selected()
+        if pendingInput { bufferedKeys.append((.swipe(path), bridge.documentID())); return }
+        guard let engine = engine else { return }
+        pendingInput = true
+        let before = bridge.before(), after = bridge.after(), selected = bridge.selected(), documentID = bridge.documentID()
         let uppercase = canvas.shifted
         worker.async { [weak self] in
             let words = engine.swipe(path)
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.pendingSwipe = false
-                if self.bridge.before() == before && self.bridge.after() == after && self.bridge.selected() == selected, let first = words.first {
+                self.pendingInput = false
+                if self.bridge.documentID() == documentID && self.bridge.before() == before && self.bridge.after() == after && self.bridge.selected() == selected, let first = words.first {
                     if let last = before?.last, last.isLetter { self.bridge.insert(" ") }
                     let word = uppercase ? LanguageEngine.matchCase(first, "A") : first
                     self.bridge.insert(word); self.swipeWord = word
                     self.showSuggestions(words.map { uppercase ? LanguageEngine.matchCase($0, "A") : $0 })
                     self.canvas.shifted = self.canvas.capsLocked; self.undo = nil
                 }
-                let buffered = self.bufferedKeys; self.bufferedKeys = []
-                buffered.forEach { self.key($0) }
+                self.drainBufferedKeys()
             }
         }
     }

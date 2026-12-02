@@ -12,7 +12,8 @@ final class KeyboardUITests: XCTestCase {
         func tap(_ x: Double, _ y: Double) { canvas.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
         // Fresh sentence => capitalised T. Type a real typo and a boundary.
         tap(0.45, 0.30); tap(0.25, 0.30); tap(0.60, 0.50); tap(0.55, 0.90)
-        XCTAssertEqual(app.textViews["previewText"].value as? String, "The ")
+        let corrected = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "The "), object: app.textViews["previewText"])
+        XCTAssertEqual(XCTWaiter.wait(for: [corrected], timeout: 5), .completed)
         screenshot("alphabet")
         tap(0.07, 0.90); screenshot("symbols")
         tap(0.29, 0.875); screenshot("numeric")

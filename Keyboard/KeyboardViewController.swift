@@ -6,6 +6,7 @@ final class KeyboardViewController: UIInputViewController {
     override func viewDidLoad() {
         super.viewDidLoad()
         let bridge = TextBridge()
+        bridge.documentID = { [weak self] in self?.textDocumentProxy.documentIdentifier.uuidString ?? "" }
         bridge.before = { [weak self] in self?.textDocumentProxy.documentContextBeforeInput }
         bridge.after = { [weak self] in self?.textDocumentProxy.documentContextAfterInput }
         bridge.selected = { [weak self] in self?.textDocumentProxy.selectedText.flatMap { $0.isEmpty ? nil : $0 } }

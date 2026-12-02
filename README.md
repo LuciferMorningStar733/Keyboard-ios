@@ -35,7 +35,8 @@ The host app has a typing field and a production-surface preview.
 ## Implementation and current limits
 
 * Native `UIInputViewController`, a single custom multitouch UIKit key surface,
-  ordered touch tickets, full-cell hit areas, coalesced swipe samples, key popups,
+  ordered touch tickets, serial off-main correction/swipe decoding with queued input,
+  full-cell hit areas, coalesced swipe samples, key popups,
   backspace repeat, shift/caps-lock, spacebar cursor drag, accessible keys.
 * Layouts transcribed from three reference photos: permanent alphabet number row,
   symbols with ₹, secondary symbols, calculator-style numeric pad, dark theme.

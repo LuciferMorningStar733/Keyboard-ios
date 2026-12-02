@@ -2,11 +2,16 @@ import UIKit
 
 @main
 final class AppDelegate: UIResponder, UIApplicationDelegate {
+    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool { true }
+}
+
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
-    func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let window = UIWindow(frame: UIScreen.main.bounds)
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options connectionOptions: UIScene.ConnectionOptions) {
+        guard let scene = scene as? UIWindowScene else { return }
+        let window = UIWindow(windowScene: scene)
         window.rootViewController = UINavigationController(rootViewController: SettingsController())
-        self.window = window; window.makeKeyAndVisible(); return true
+        self.window = window; window.makeKeyAndVisible()
     }
 }
 
@@ -40,6 +45,11 @@ final class SettingsController: UIViewController {
             KeyboardSettings.model = self.model.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "gemini-2.5-flash"
             let alert = UIAlertController(title: status == errSecSuccess ? "Saved" : "Keychain error", message: status == errSecSuccess ? "Enable Gemini in keyboard settings when you want to use it." : "Could not save API key (\(status)). Check signing entitlements.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default)); self.present(alert, animated: true)
+        })
+        stack.addArrangedSubview(button("Open-source credits", "credits") { [weak self] in
+            let notices = ["LEXICON-NOTICE", "BIGRAM-NOTICE"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0) }.joined(separator: "\n\n")
+            let alert = UIAlertController(title: "Open-source credits", message: "Application code: MIT.\n\n" + notices, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Done", style: .default)); self?.present(alert, animated: true)
         })
         stack.addArrangedSubview(label("Clipboard history collects only text you import. Up to 50 entries, with pins and delete controls. iOS does not allow a keyboard to monitor every copy while inactive.\n\nSecure fields and some apps use Apple's keyboard. The bottom system area is controlled by iOS.\n\nThis is an independent keyboard. Gboard's proprietary models are not included; typing and swipe quality need device testing."))
     }
