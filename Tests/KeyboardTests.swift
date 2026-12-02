@@ -2,11 +2,16 @@ import XCTest
 
 final class KeyboardTests: XCTestCase {
     private func model() throws -> LanguageEngine {
+        NSLog("Model: resolve resource URLs")
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "en", withExtension: "txt"))
         let bundle = Bundle(for: Self.self)
+        NSLog("Model: read mapped index")
         let index = try Data(contentsOf: XCTUnwrap(bundle.url(forResource: "deletes", withExtension: "bin")), options: .mappedIfSafe)
-        let pairs = try String(contentsOf: XCTUnwrap(bundle.url(forResource: "bigrams", withExtension: "txt")))
-        return LanguageEngine(text: try String(contentsOf: url), deleteData: index, bigrams: pairs)
+        NSLog("Model: read UTF-8 bigrams")
+        let pairs = try String(contentsOf: XCTUnwrap(bundle.url(forResource: "bigrams", withExtension: "txt")), encoding: .utf8)
+        NSLog("Model: read UTF-8 lexicon")
+        let text = try String(contentsOf: url, encoding: .utf8)
+        return LanguageEngine(text: text, deleteData: index, bigrams: pairs, diagnostic: { NSLog("Model stage: %@", $0) })
     }
     func testReferencePositionsAndNoDeadZones() {
         let alphabet = ReferenceLayout.keys(.alphabet)

@@ -47,7 +47,7 @@ final class SettingsController: UIViewController {
             alert.addAction(UIAlertAction(title: "OK", style: .default)); self.present(alert, animated: true)
         })
         stack.addArrangedSubview(button("Open-source credits", "credits") { [weak self] in
-            let notices = ["LEXICON-NOTICE", "BIGRAM-NOTICE"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0) }.joined(separator: "\n\n")
+            let notices = ["LEXICON-NOTICE", "BIGRAM-NOTICE"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n\n")
             let alert = UIAlertController(title: "Open-source credits", message: "Application code: MIT.\n\n" + notices, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Done", style: .default)); self?.present(alert, animated: true)
         })

@@ -78,9 +78,9 @@ final class KeyboardController: UIViewController {
         language = UITextChecker.availableLanguages.contains("en_IN") ? "en_IN" : UITextChecker.availableLanguages.contains("en_GB") ? "en_GB" : "en_US"
         reloadSettings()
         worker.async { [weak self] in
-            guard let url = Bundle.main.url(forResource: "en", withExtension: "txt"), let text = try? String(contentsOf: url) else { return }
+            guard let url = Bundle.main.url(forResource: "en", withExtension: "txt"), let text = try? String(contentsOf: url, encoding: .utf8) else { return }
             let index = Bundle.main.url(forResource: "deletes", withExtension: "bin").flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
-            let pairs = Bundle.main.url(forResource: "bigrams", withExtension: "txt").flatMap { try? String(contentsOf: $0) } ?? ""
+            let pairs = Bundle.main.url(forResource: "bigrams", withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? ""
             let engine = LanguageEngine(text: text, deleteData: index, bigrams: pairs)
             DispatchQueue.main.async { self?.engine = engine; self?.canvas.accessibilityValue = "ready"; self?.refreshSuggestions() }
         }

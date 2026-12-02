@@ -45,6 +45,9 @@ jobs:
         timeout-minutes: 10
         run: |
           set -o pipefail
+          python3 scripts/sample_test_stall.py &
+          SAMPLE_PID=$!
+          trap 'kill "$SAMPLE_PID" 2>/dev/null || true' EXIT
           xcodebuild test-without-building -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 -project RahmanKeyboard.xcodeproj -scheme RahmanKeyboard -destination "platform=iOS Simulator,id=$SIMULATOR_ID" -destination-timeout 60 -derivedDataPath build/simulator -resultBundlePath build/Tests.xcresult CODE_SIGNING_ALLOWED=NO | tee build/test.log
       - name: Build unsigned arm64 host and extension
         run: |
@@ -68,6 +71,7 @@ jobs:
         with:
           name: keyboard-diagnostics
           path: |
+            build/stall-sample-*.txt
             build/compile.log
             build/test.log
             build/device.log

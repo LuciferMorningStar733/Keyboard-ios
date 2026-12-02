@@ -17,7 +17,8 @@ public final class LanguageEngine {
     private static let alphabet = Array("abcdefghijklmnopqrstuvwxyz")
     public static let fixes = ["teh":"the", "hte":"the", "adn":"and", "dont":"don't", "doesnt":"doesn't", "didnt":"didn't", "cant":"can't", "im":"I'm", "ive":"I've", "youre":"you're", "thier":"their", "recieve":"receive", "becuase":"because", "definately":"definitely", "tomorow":"tomorrow", "tommorow":"tomorrow", "plz":"please"]
     private let nextWords: [String: [String]] = ["how":["are", "is", "much"], "i":["am", "have", "will"], "thank":["you"], "see":["you"], "good":["morning", "night", "evening"], "are":["you", "we", "the"], "will":["be", "you", "have"], "please":["send", "let", "check"], "let":["me", "us"], "on":["the", "my", "a"], "in":["the", "a", "India"], "going":["to", "home", "out"], "see you":["soon", "tomorrow", "there"]]
-    public init(text: String, deleteData: Data? = nil, bigrams: String = "") {
+    public init(text: String, deleteData: Data? = nil, bigrams: String = "", diagnostic: ((String) -> Void)? = nil) {
+        diagnostic?("parse lexicon")
         var counts: [String: Int] = [:]
         for line in text.split(separator: "\n") {
             let parts = line.split(separator: " ")
@@ -26,8 +27,10 @@ public final class LanguageEngine {
             guard w.allSatisfy({ $0.isASCII && ($0.isLetter || $0 == "'") }) else { continue }
             counts[w] = max(counts[w] ?? 0, n)
         }
+        diagnostic?("lexicon parsed: \(counts.count) words")
         frequencies = counts
         deleteIndex = deleteData.flatMap { DeleteIndex(data: $0, lexicon: text) }
+        diagnostic?("delete index validated")
         var contexts: [String: [RankedWord]] = [:]
         for line in bigrams.split(separator: "\n") {
             let parts = line.split(separator: " ")
@@ -35,7 +38,9 @@ public final class LanguageEngine {
             contexts[String(parts[0]), default: []].append(RankedWord(word: String(parts[1]), score: count))
         }
         context = contexts.mapValues { $0.sorted { $0.score > $1.score } }
+        diagnostic?("bigrams parsed")
         sorted = counts.keys.sorted { counts[$0]! == counts[$1]! ? $0 < $1 : counts[$0]! > counts[$1]! }
+        diagnostic?("frequency ordering built")
         var p: [String: [String]] = [:], e: [String: [String]] = [:]
         for w in sorted {
             for length in 1...min(4, w.count) {
@@ -45,6 +50,7 @@ public final class LanguageEngine {
             if w.count >= 2 { e["\(w.first!)\(w.last!)", default: []].append(w) }
         }
         prefix = p; endpoints = e
+        diagnostic?("prefix and swipe tables ready")
     }
     public func suggestions(for input: String, previous: String = "") -> [String] {
         let w = input.lowercased()
