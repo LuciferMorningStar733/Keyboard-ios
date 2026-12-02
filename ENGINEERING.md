@@ -1,3 +1,27 @@
 # Keyboard engineering
 
 Target: iPhone 14 Plus, non-jailbroken. Preserve system keyboard bottom area. Prioritize ordered touch input, offline autocorrection, Indian English layout, and reproducible IPA builds. Accuracy and memory targets require physical device verification.
+
+## Reference layout revision
+
+The three camera photographs are measured in `Reference/measurements.json`.
+Alphabet and symbol touch-row boundaries now lie between the photographed key
+centres. The symbol page retains the alphabet page height with larger vertical
+gaps; the calculator has three tall number rows and a short bottom row. Visual
+gutters remain part of contiguous touch targets. Reference defaults: 300 pt total,
+56 pt toolbar on iPhone 14 Plus; height remains adjustable.
+
+The renderer bundles Roboto Regular under Apache 2.0 and draws original Android
+style control vectors. Toolbar order is tools, clipboard, translate, settings,
+microphone help. Translation uses the optional configured Gemini key, requires an
+explicit send, previews the response, and guards against changed text. Next
+keyboard and AI correction remain in Tools. The pictured microphone cannot record
+inside an iOS keyboard extension; its button explains how to use system dictation.
+
+CI captures the actual production canvas in a search-field fixture containing
+`00`, matching the reference context. It measures connected key backgrounds from
+those PNGs and checks row counts, key heights, centres, widths and calculator panel
+height against photo measurements with a 1.8% keyboard-width tolerance. This is a
+geometry check, **not** proof of pixel identity, calibrated colours, Gboard model
+parity, or device-level typing reliability. The references have camera distortion
+and glare. Release evidence contains `layout-verification.json` and test PNGs.

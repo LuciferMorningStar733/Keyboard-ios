@@ -10,7 +10,7 @@ enum KeyboardSettings {
         return UserDefaults(suiteName: group) ?? .standard
     }
     static var height: Double {
-        get { let v = store.double(forKey: "height"); return v == 0 ? 284 : min(420, max(240, v)) }
+        get { let v = store.double(forKey: "height"); return v == 0 ? 300 : min(420, max(240, v)) }
         set { store.set(min(420, max(240, newValue)), forKey: "height") }
     }
     static var correction: Bool { get { store.object(forKey: "correction") as? Bool ?? true } set { store.set(newValue, forKey: "correction") } }

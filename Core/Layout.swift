@@ -21,15 +21,15 @@ public enum ReferenceLayout {
         }
         if page == .numeric {
             for (i, symbol) in ["+", "-", "*", "/"].enumerated() {
-                keys.append(KeySpec(value: symbol, x: 0, y: Double(i) * 0.1875, width: 0.14, height: 0.1875))
+                keys.append(KeySpec(value: symbol, x: 0, y: Double(i) * 0.20625, width: 0.14, height: 0.20625))
             }
             for (r, values) in [["1", "2", "3", "%"], ["4", "5", "6", "space"], ["7", "8", "9", "delete"]].enumerated() {
                 var x = 0.14
                 for (v, w) in zip(values, [0.24, 0.24, 0.24, 0.14]) {
-                    keys.append(KeySpec(value: v, x: x, y: Double(r) * 0.25, width: w, height: 0.25)); x += w
+                    keys.append(KeySpec(value: v, x: x, y: Double(r) * 0.275, width: w, height: 0.275)); x += w
                 }
             }
-            row(["ABC", ",", "!?#", "0", "=", ".", "return"], 0.75, [0.14, 0.10, 0.14, 0.24, 0.14, 0.10, 0.14], height: 0.25)
+            row(["ABC", ",", "!?#", "0", "=", ".", "return"], 0.825, [0.14, 0.10, 0.14, 0.24, 0.14, 0.10, 0.14], height: 0.175)
             return keys
         }
         if page == .emoji {
@@ -37,20 +37,20 @@ public enum ReferenceLayout {
             row(["👍", "👎", "❤️", "🔥", "🎉", "💯", "✅", "🙌", "😴", "🥳"], 0.2)
             row(["😊", "🙂", "😉", "😋", "😤", "😱", "🤝", "💪", "✨", "🇮🇳"], 0.4)
             row(["😃", "😇", "🤩", "😘", "😢", "🤣", "🤗", "👀", "delete"], 0.6)
-            row(["ABC", ",", "numeric", "space", ".", "return"], 0.8, [0.14, 0.10, 0.10, 0.42, 0.10, 0.14])
+            row(["ABC", ",", "numeric", "space", ".", "return"], 0.8, [0.15, 0.10, 0.10, 0.40, 0.10, 0.15])
             return keys
         }
         if page == .alphabet {
-            row(Array("1234567890").map(String.init), 0)
-            row(Array("qwertyuiop").map(String.init), 0.2)
-            row(Array("asdfghjkl").map(String.init), 0.4, inset: 0.05)
-            row(["shift"] + Array("zxcvbnm").map(String.init) + ["delete"], 0.6, [0.15] + Array(repeating: 0.10, count: 7) + [0.15])
-            row(["?123", ",", "emoji", "space", ".", "return"], 0.8, [0.14, 0.10, 0.10, 0.42, 0.10, 0.14])
+            row(Array("1234567890").map(String.init), 0, height: 99.5/560)
+            row(Array("qwertyuiop").map(String.init), 99.5/560, height: 110/560)
+            row(Array("asdfghjkl").map(String.init), 209.5/560, inset: 0.05, height: 112.75/560)
+            row(["shift"] + Array("zxcvbnm").map(String.init) + ["delete"], 322.25/560, [0.15] + Array(repeating: 0.10, count: 7) + [0.15], height: 116.75/560)
+            row(["?123", ",", "emoji", "space", ".", "return"], 439/560, [0.15, 0.10, 0.10, 0.40, 0.10, 0.15], height: 121/560)
         } else {
-            row(Array("1234567890").map(String.init), 0, height: 0.25)
-            row(page == .symbols ? ["@", "#", "₹", "_", "&", "-", "+", "(", ")", "/"] : ["~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆"], 0.25, height: 0.25)
-            row(page == .symbols ? ["=\\<", "*", "\"", "'", ":", ";", "!", "?", "delete"] : ["?123", "£", "€", "$", "¢", "^", "°", "…", "delete"], 0.5, [0.15] + Array(repeating: 0.10, count: 7) + [0.15], height: 0.25)
-            row(["ABC", ",", "numeric", "space", ".", "return"], 0.75, [0.14, 0.10, 0.10, 0.42, 0.10, 0.14], height: 0.25)
+            row(Array("1234567890").map(String.init), 0, height: 130/560)
+            row(page == .symbols ? ["@", "#", "₹", "_", "&", "-", "+", "(", ")", "/"] : ["~", "`", "|", "•", "√", "π", "÷", "×", "¶", "∆"], 130/560, height: 150/560)
+            row(page == .symbols ? ["=\\<", "*", "\"", "'", ":", ";", "!", "?", "delete"] : ["?123", "£", "€", "$", "¢", "^", "°", "…", "delete"], 0.5, [0.15] + Array(repeating: 0.10, count: 7) + [0.15], height: 150/560)
+            row(["ABC", ",", "numeric", "space", ".", "return"], 430/560, [0.15, 0.10, 0.10, 0.40, 0.10, 0.15], height: 130/560)
         }
         return keys
     }

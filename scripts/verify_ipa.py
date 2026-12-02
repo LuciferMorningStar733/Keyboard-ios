@@ -30,6 +30,8 @@ with tempfile.TemporaryDirectory() as temp:
         assert (bundle/'deletes.bin').stat().st_size > 1000000, 'Delete index missing'
         assert (bundle/'bigrams.txt').is_file(), 'Context model missing'
         assert (bundle/'LEXICON-NOTICE.txt').is_file(), 'Attribution missing'
+        assert (bundle/'Roboto-Regular.ttf').stat().st_size > 100000, 'Android font missing'
+        assert (bundle/'ROBOTO-LICENSE.txt').is_file(), 'Font licence missing'
         result = subprocess.run(['codesign','-dv',str(bundle)],capture_output=True,text=True)
         assert result.returncode != 0 and not (bundle/'_CodeSignature').exists(), 'Expected unsigned IPA'
         report['bundles'].append({'id':info['CFBundleIdentifier'],'architectures':arches,'unsigned':True,'macho_platform':'iOS device','lexicon_sha256':hashlib.sha256((bundle/'en.txt').read_bytes()).hexdigest()})

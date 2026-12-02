@@ -54,22 +54,22 @@ final class KeyboardController: UIViewController {
         NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo: view.topAnchor), stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor), stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
         toolbar.axis = .horizontal; toolbar.distribution = .fill
         let tools = button("▦", id: "tools") { [weak self] in self?.tool("tools") }
-        let next = button("🌐", id: "next") { [weak self] in self?.tool("next") }
+        let next = button("Microphone", id: "mic") { [weak self] in self?.tool("mic") }
         let middle = UIView()
         toolbar.addArrangedSubview(tools); toolbar.addArrangedSubview(middle); toolbar.addArrangedSubview(next)
         tools.widthAnchor.constraint(equalToConstant: 40).isActive = true
         next.widthAnchor.constraint(equalToConstant: 40).isActive = true
         defaultTools.axis = .horizontal; defaultTools.distribution = .fillEqually
-        for (label, action) in [("▣", "clipboard"), ("AI", "ai"), ("⚙", "settings")] {
+        for (label, action) in [("▣", "clipboard"), ("Translate", "translate"), ("⚙", "settings")] {
             defaultTools.addArrangedSubview(button(label, id: action) { [weak self] in self?.tool(action) })
         }
         suggestionBar.axis = .horizontal; suggestionBar.distribution = .fillEqually
         for bar in [defaultTools, suggestionBar] {
             bar.translatesAutoresizingMaskIntoConstraints = false; middle.addSubview(bar)
-            NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: middle.topAnchor), bar.bottomAnchor.constraint(equalTo: middle.bottomAnchor), bar.leadingAnchor.constraint(equalTo: middle.leadingAnchor), bar.trailingAnchor.constraint(equalTo: middle.trailingAnchor)])
+            NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: middle.topAnchor), bar.bottomAnchor.constraint(equalTo: middle.bottomAnchor), bar.centerXAnchor.constraint(equalTo: middle.centerXAnchor), bar.widthAnchor.constraint(equalTo: middle.widthAnchor, multiplier: bar === defaultTools ? 0.84 : 1)])
         }
         suggestionBar.isHidden = true
-        stack.addArrangedSubview(toolbar); toolbar.heightAnchor.constraint(equalToConstant: 38).isActive = true
+        stack.addArrangedSubview(toolbar); toolbar.heightAnchor.constraint(equalToConstant: 56).isActive = true
         stack.addArrangedSubview(canvas)
         status.textColor = .white; status.font = .systemFont(ofSize: 11); status.textAlignment = .center; status.numberOfLines = 2
         stack.addArrangedSubview(status); status.heightAnchor.constraint(equalToConstant: 0).isActive = true
@@ -94,8 +94,7 @@ final class KeyboardController: UIViewController {
         updateShift(); refreshSuggestions()
     }
     private func applyHeight() {
-        let ratio: Double = (canvas.page == .symbols || canvas.page == .more) ? 0.8 : 1
-        bridge.heightChanged(CGFloat(38 + (KeyboardSettings.height - 38) * ratio))
+        bridge.heightChanged(CGFloat(KeyboardSettings.height))
     }
     func setPage(_ page: KeyboardPage) {
         canvas.page = page; applyHeight(); refreshSuggestions()
@@ -109,7 +108,11 @@ final class KeyboardController: UIViewController {
         let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.setTitleColor(.white, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 17); b.accessibilityIdentifier = id
         let icons = ["tools": "square.grid.2x2.fill", "clipboard": "list.clipboard", "ai": "character.bubble", "settings": "gearshape.fill", "next": "globe"]
-        if let name = icons[id] {
+        if ["tools", "clipboard", "translate", "mic"].contains(id) {
+            b.setTitle(nil, for: .normal); b.setImage(AndroidStyle.icon(id, size: 24), for: .normal)
+            b.accessibilityLabel = ["tools":"Tools", "clipboard":"Clipboard", "translate":"Translate", "mic":"Dictation help"][id]
+            if id == "mic" { b.backgroundColor = UIColor.white.withAlphaComponent(0.08); b.layer.cornerRadius = 20 }
+        } else if let name = icons[id] {
             b.setTitle(nil, for: .normal)
             b.setImage(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)), for: .normal)
             b.tintColor = UIColor(red: 0.88, green: 0.92, blue: 0.98, alpha: 1)
@@ -262,6 +265,8 @@ final class KeyboardController: UIViewController {
         case "settings": showSettings()
         case "clipboard": showClipboard()
         case "ai": showAI()
+        case "translate": showTranslationLanguages()
+        case "mic": showMessage("Use the iOS dictation microphone in the system area below this keyboard. Apple does not give keyboard extensions microphone access. If the system microphone is hidden, enable Dictation in iOS Settings → General → Keyboard.")
         default: break
         }
     }
@@ -283,7 +288,7 @@ final class KeyboardController: UIViewController {
     }
     private func showTools() {
         let p = makePanel("Tools")
-        for (title, action) in [("123 · Numeric keypad", "numeric"), ("☻ · Emoji", "emoji"), ("▣ · Clipboard", "clipboard"), ("AI · Correct text", "ai"), ("⚙ · Settings", "settings")] {
+        for (title, action) in [("123 · Numeric keypad", "numeric"), ("☻ · Emoji", "emoji"), ("▣ · Clipboard", "clipboard"), ("AI · Correct text", "ai"), ("Translate", "translate"), ("Next keyboard", "next"), ("⚙ · Settings", "settings")] {
             p.addArrangedSubview(button(title, id: "tool_\(action)") { [weak self] in
                 if action == "numeric" || action == "emoji" { self?.setPage(action == "numeric" ? .numeric : .emoji); self?.panel?.removeFromSuperview(); self?.panel = nil }
                 else { self?.tool(action) }
@@ -349,8 +354,14 @@ final class KeyboardController: UIViewController {
         }
     }
     private func showMessage(_ message: String) { let p = makePanel("Keyboard"); p.addArrangedSubview(note(message)) }
-    private func showAI() {
-        let p = makePanel("Gemini correction")
+    private func showTranslationLanguages() {
+        let p = makePanel("Translate using Gemini")
+        for language in ["English (India)", "Hindi", "Urdu", "Tamil", "Telugu", "Kannada", "Malayalam", "Marathi", "Bengali"] {
+            p.addArrangedSubview(button(language, id: "translate_\(language)") { [weak self] in self?.showAI(targetLanguage: language) })
+        }
+    }
+    private func showAI(targetLanguage: String? = nil) {
+        let p = makePanel(targetLanguage.map { "Translate to " + $0 } ?? "Gemini correction")
         guard KeyboardSettings.ai else { p.addArrangedSubview(note("Enable Gemini correction in keyboard settings, then import your API key there or configure it in the app.")); return }
         guard bridge.fullAccess() else { p.addArrangedSubview(note("Enable Allow Full Access for network correction.")); return }
         let selected = bridge.selected()
@@ -365,11 +376,11 @@ final class KeyboardController: UIViewController {
             self.aiTask = Task { [weak self] in
                 guard let self = self else { return }
                 do {
-                    let result = try await GeminiClient.correct(text, key: APIKeyStore.load(), model: KeyboardSettings.model)
+                    let result = try await GeminiClient.correct(text, key: APIKeyStore.load(), model: KeyboardSettings.model, targetLanguage: targetLanguage)
                     guard !Task.isCancelled else { return }
                     self.aiResult = (text, result, selected != nil, before, after)
                     let panel = self.makePanel("Gemini result"); panel.addArrangedSubview(self.note(result))
-                    panel.addArrangedSubview(self.button("Apply correction", id: "applyGemini") { [weak self] in self?.applyAI() })
+                    panel.addArrangedSubview(self.button("Apply text", id: "applyGemini") { [weak self] in self?.applyAI() })
                 } catch { self.showMessage(error.localizedDescription) }
                 self.aiTask = nil
             }

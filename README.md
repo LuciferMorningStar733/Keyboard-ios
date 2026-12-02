@@ -98,3 +98,14 @@ Install XcodeGen on macOS, run `python3 scripts/build_delete_index.py`, then `xc
 the pinned lexicon; CI does not fetch a moving language model. See
 `Resources/lexicon-manifest.json` and `Resources/LEXICON-NOTICE.txt` for provenance.
 Code: MIT. Adapted unigram data: CC-BY-SA-4.0. Bigrams: CC-BY-3.0.
+
+### Layout revision
+
+The toolbar, Roboto typography, calculator proportions and symbol-page row gaps
+have been revised against the supplied photographs. CI captures all three actual
+production pages and checks their measured geometry; see
+[reference measurements](Reference/measurements.json) and
+[validation method](ENGINEERING.md#reference-layout-revision). Optional Gemini
+translation is available from the translate button. The microphone button shows
+system-dictation instructions because extensions have no direct microphone access.
+This does not establish pixel-exact reproduction or Gboard prediction parity.

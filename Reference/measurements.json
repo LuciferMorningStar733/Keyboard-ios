@@ -1,0 +1,16 @@
+{
+  "method": "Manual key-background measurements after perspective rectification of the three user-supplied camera photographs. Units are fractions of keyboard width. These are geometry estimates, not calibrated colour or pixel identity.",
+  "tolerance_width_fraction": 0.018,
+  "photograph_uncertainty_width_fraction": 0.01,
+  "rectification_corners_px": {
+    "alphabet": [[180,770],[956,746],[957,1184],[210,1204]],
+    "symbols": [[204,857],[921,840],[925,1240],[227,1249]],
+    "numeric": [[142,793],[895,768],[900,1186],[159,1210]]
+  },
+  "pages": {
+    "alphabet": {"background_count":44,"row_centers_y":[0.045,0.154,0.265,0.3795,0.4985],"row_key_heights":[0.090,0.094,0.094,0.095,0.103],"row_counts":[10,10,9,9,6],"ordinary_key_width":0.090,"spacebar_width":0.394},
+    "symbols": {"background_count":35,"row_centers_y":[0.055,0.205,0.355,0.505],"row_key_heights":[0.110,0.110,0.110,0.110],"row_counts":[10,10,9,6],"ordinary_key_width":0.090,"spacebar_width":0.391},
+    "numeric": {"background_count":20,"row_centers_y":[0.071,0.227,0.383,0.516],"row_key_heights":[0.140,0.147,0.148,0.089],"row_counts":[4,4,4,7],"ordinary_key_width":0.230,"operator_panel_height":0.460}
+  },
+  "limits": ["The iOS system bottom inset is excluded.","Fonts and symbols require visual review; this gate measures backgrounds only.","The reference pictures have perspective, glare and camera blur; a successful geometry gate does not prove pixel-exact Gboard reproduction."]
+}

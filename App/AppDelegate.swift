@@ -80,6 +80,11 @@ final class PreviewController: UIViewController {
             guard let text = self?.text, let position = text.position(from: text.selectedTextRange?.start ?? text.endOfDocument, offset: offset) else { return }; text.selectedTextRange = text.textRange(from: position, to: position)
         }
         bridge.fullAccess = { true }
+        if ProcessInfo.processInfo.arguments.contains("--reference-search") {
+            KeyboardSettings.height = 300
+            bridge.returnLabel = { "search" }; bridge.allowsCapitalization = { false }
+            text.text = "00"
+        }
         keyboard = KeyboardController(bridge: bridge); addChild(keyboard); keyboard.view.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(keyboard.view); keyboard.didMove(toParent: self)
         let h = keyboard.view.heightAnchor.constraint(equalToConstant: CGFloat(KeyboardSettings.height)); h.isActive = true
         bridge.heightChanged = { h.constant = $0 }

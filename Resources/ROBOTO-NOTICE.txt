@@ -1,0 +1,4 @@
+Roboto Regular, from googlefonts/roboto-2
+Source commit: 38062f4b4a0be4346d07a928408da21602545e9e
+Path: src/hinted/Roboto-Regular.ttf
+Apache License 2.0: see ROBOTO-LICENSE.txt.

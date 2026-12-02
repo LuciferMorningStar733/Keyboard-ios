@@ -42,6 +42,26 @@ final class KeyboardCanvas: UIView {
     private func cell(_ k: KeySpec) -> CGRect {
         CGRect(x: k.x * bounds.width, y: k.y * bounds.height, width: k.width * bounds.width, height: k.height * bounds.height)
     }
+    private func visualRect(_ key: KeySpec) -> CGRect {
+        let c = cell(key), w = bounds.width, h = bounds.height
+        let dx = w * 0.005
+        if page == .symbols || page == .more {
+            // Rectified photograph: 0, 150, 300, 450 row starts / 560;
+            // 110/560 visible height. The large row gaps are intentional.
+            return CGRect(x:c.minX+dx,y:CGFloat(Int((key.y * 4).rounded())) * h * 150/560,
+                          width:c.width-2*dx,height:h*110/560)
+        }
+        if page == .numeric {
+            return c.insetBy(dx:dx,dy:h*0.009)
+        }
+        if page == .alphabet {
+            let row = min(4, Int((key.y * 5).rounded()))
+            let tops: [CGFloat] = [0,107,218,332,447]
+            let heights: [CGFloat] = [90,94,94,95,103]
+            return CGRect(x:c.minX+dx,y:tops[row]/560*h,width:c.width-2*dx,height:heights[row]/560*h)
+        }
+        return c.insetBy(dx:dx,dy:h*0.015)
+    }
     private func key(at p: CGPoint) -> KeySpec? {
         guard bounds.insetBy(dx: -12, dy: -12).contains(p) else { return nil }
         return specs.first { cell($0).contains(p) } ?? specs.min { hypot(cell($0).midX - p.x, cell($0).midY - p.y) < hypot(cell($1).midX - p.x, cell($1).midY - p.y) }
@@ -62,33 +82,40 @@ final class KeyboardCanvas: UIView {
         let active = Set(fingers.values.map(\.key))
         if page == .numeric {
             special.setFill()
-            UIBezierPath(roundedRect: CGRect(x: 2.5, y: 3.5, width: bounds.width * 0.14 - 5, height: bounds.height * 0.75 - 7), cornerRadius: 7).fill()
+            UIBezierPath(roundedRect: CGRect(x: bounds.width*0.005, y: bounds.height*0.009, width: bounds.width*0.13, height: bounds.height*(0.825-0.018)), cornerRadius: 7).fill()
             ink.withAlphaComponent(0.6).setStroke()
             let line = UIBezierPath(); line.move(to: CGPoint(x: bounds.width * 0.14 - 7, y: 12)); line.addLine(to: CGPoint(x: bounds.width * 0.14 - 7, y: bounds.height * 0.50)); line.lineWidth = 1; line.stroke()
         }
         for k in specs {
-            let r = cell(k).insetBy(dx: 2.5, dy: 3.5)
-            let isSpecial = k.value.count > 1 || ["+", "-", "*", "/", "%"].contains(k.value) && page == .numeric
+            let r = visualRect(k)
+            let isSpecial = (k.value.count > 1 && !["space", "numeric", "emoji"].contains(k.value)) || ["+", "-", "*", "/", "%"].contains(k.value) && page == .numeric
             (active.contains(k.value) ? UIColor(red: 0.42, green: 0.47, blue: 0.58, alpha: 1) : isSpecial ? special : normal).setFill()
             let round = ["?123", "ABC", "return"].contains(k.value) ? r.height / 2 : 7.0
-            if !(page == .numeric && k.x == 0 && k.y < 0.75 && !active.contains(k.value)) {
+            if !(page == .numeric && k.x == 0 && k.y < 0.825 && !active.contains(k.value)) {
                 UIBezierPath(roundedRect: r, cornerRadius: round).fill()
             }
             var symbol: String?
             switch k.value {
-            case "shift": symbol = capsLocked ? "capslock.fill" : shifted ? "shift.fill" : "shift"
-            case "delete": symbol = "delete.left"
-            case "emoji": symbol = "face.smiling"
-            case "return": symbol = returnLabel == "search" ? "magnifyingglass" : returnLabel == "↵" ? "return" : nil
+            case "shift": symbol = shifted || capsLocked ? "shift.fill" : "shift"
+            case "delete": symbol = "delete"
+            case "emoji": symbol = "emoji"
+            case "space": symbol = page == .numeric ? "space" : nil
+            case "return": symbol = returnLabel == "search" ? "search" : returnLabel == "↵" ? "return" : nil
             default: break
             }
-            if let symbol = symbol, let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 25, weight: .regular))?.withTintColor(ink, renderingMode: .alwaysOriginal) {
-                let scale = min(1, (r.width - 10) / image.size.width, (r.height - 10) / image.size.height)
-                let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-                image.draw(in: CGRect(x: r.midX - size.width / 2, y: r.midY - size.height / 2, width: size.width, height: size.height))
+            let scale = bounds.width / 428
+            if let symbol = symbol {
+                let side = min(r.width - 8, r.height - 8, (page == .numeric ? 32 : 27) * scale)
+                AndroidStyle.icon(symbol, size: side).draw(in: CGRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side))
+            } else if k.value == "numeric" {
+                let size = 14 * scale, h = 15 * scale
+                drawText("1 2", in: CGRect(x:r.minX,y:r.midY-h,width:r.width,height:h),size:size)
+                drawText("3 4", in: CGRect(x:r.minX,y:r.midY,width:r.width,height:h),size:size)
             } else {
-                let operatorSize: CGFloat = page == .numeric && ["+", "-", "*", "/", "="].contains(k.value) ? 18 : 28
-                drawText(label(k.value), in: r, size: k.value == "space" ? 16 : ["ABC", "?123", "!?#", "=\\<", "numeric"].contains(k.value) ? 16 : page == .numeric ? operatorSize : 24)
+                let small = ["ABC", "?123", "!?#", "=\\<"].contains(k.value)
+                let digit = k.value.count == 1 && k.value.first!.isNumber
+                let size: CGFloat = small ? 17 : page == .numeric ? (digit ? 36 : 21) : page == .alphabet && k.y == 0 ? 25 : 28
+                drawText(label(k.value), in: r, size: size * scale)
             }
         }
         for f in fingers.values {
@@ -107,7 +134,7 @@ final class KeyboardCanvas: UIView {
     }
     private func drawText(_ text: String, in rect: CGRect, size: CGFloat) {
         let style = NSMutableParagraphStyle(); style.alignment = .center
-        let attr: [NSAttributedString.Key: Any] = [.font: UIFont.systemFont(ofSize: size, weight: .regular), .foregroundColor: ink, .paragraphStyle: style]
+        let attr: [NSAttributedString.Key: Any] = [.font: AndroidStyle.font(size), .foregroundColor: ink, .paragraphStyle: style]
         let s = text as NSString
         let h = s.boundingRect(with: CGSize(width: rect.width, height: 100), options: .usesLineFragmentOrigin, attributes: attr, context: nil).height
         s.draw(in: CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h + 2), withAttributes: attr)

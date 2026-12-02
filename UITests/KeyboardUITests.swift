@@ -28,6 +28,27 @@ final class KeyboardUITests: XCTestCase {
         XCTAssertGreaterThan(canvas.frame.height, originalHeight + 50)
 
     }
+    func testReferenceSearchLayouts() {
+        let app = XCUIApplication(); app.launchArguments = ["--reference-search"]; app.launch()
+        app.buttons["openPreview"].tap()
+        let canvas = app.otherElements["keyboardCanvas"]
+        XCTAssertTrue(canvas.waitForExistence(timeout: 5))
+        // Prior tests persist height; restore the reference setting in this
+        // dedicated launch, rather than comparing screenshots at random sizes.
+        func tap(_ x: Double, _ y: Double) { canvas.coordinate(withNormalizedOffset: CGVector(dx:x,dy:y)).tap() }
+        XCTAssertEqual(app.textViews["previewText"].value as? String, "00")
+        XCTAssertTrue(app.buttons["translate"].exists)
+        XCTAssertTrue(app.buttons["mic"].exists)
+        XCTAssertFalse(app.buttons["next"].exists)
+        for page in ["alphabet", "symbols", "numeric"] {
+            if page == "symbols" { tap(0.07,0.9) }
+            if page == "numeric" { tap(0.29,0.9) }
+            let attachment = XCTAttachment(image: canvas.screenshot().image)
+            attachment.name = "reference-" + page; attachment.lifetime = .keepAlways; add(attachment)
+        }
+        app.buttons["mic"].tap()
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format:"label CONTAINS %@", "microphone access")).firstMatch.exists)
+    }
     private func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)
     }

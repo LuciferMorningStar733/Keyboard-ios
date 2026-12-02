@@ -16,12 +16,12 @@ final class KeyboardTests: XCTestCase {
     func testReferencePositionsAndNoDeadZones() {
         let alphabet = ReferenceLayout.keys(.alphabet)
         XCTAssertEqual(alphabet.filter { $0.y == 0 }.map(\.value), Array("1234567890").map(String.init))
-        XCTAssertEqual(alphabet.filter { $0.y == 0.2 }.map(\.value), Array("qwertyuiop").map(String.init))
+        XCTAssertEqual(alphabet.filter { $0.y == 99.5/560 }.map(\.value), Array("qwertyuiop").map(String.init))
         XCTAssertEqual(alphabet.first { $0.value == "a" }!.x, 0.05, accuracy: 0.0001)
-        XCTAssertEqual(alphabet.first { $0.value == "space" }!.width, 0.42, accuracy: 0.0001)
-        XCTAssertEqual(ReferenceLayout.keys(.symbols).filter { $0.y == 0.25 }.map(\.value), ["@", "#", "₹", "_", "&", "-", "+", "(", ")", "/"])
+        XCTAssertEqual(alphabet.first { $0.value == "space" }!.width, 0.40, accuracy: 0.0001)
+        XCTAssertEqual(ReferenceLayout.keys(.symbols).filter { $0.y == 99.5/5605 }.map(\.value), ["@", "#", "₹", "_", "&", "-", "+", "(", ")", "/"])
         let numeric = ReferenceLayout.keys(.numeric)
-        XCTAssertEqual(numeric.first { $0.value == "7" }!.y, 0.5)
+        XCTAssertEqual(numeric.first { $0.value == "7" }!.y, 0.55)
         XCTAssertEqual(numeric.first { $0.value == "0" }!.x, 0.38, accuracy: 0.0001)
         for page in KeyboardPage.allCases {
             let keys = ReferenceLayout.keys(page)
@@ -29,7 +29,7 @@ final class KeyboardTests: XCTestCase {
                 for x in stride(from: 0.005, to: 1.0, by: 0.01) {
                     let hits = keys.filter { x >= $0.x && x < $0.x + $0.width && y >= $0.y && y < $0.y + $0.height }
                     // Alphabet home row intentionally has half-key outer insets.
-                    if page == .alphabet && y >= 0.4 && y < 0.6 && (x < 0.05 || x >= 0.95) { continue }
+                    if page == .alphabet && y >= 209.5/560 && y < 322.25/560 && (x < 0.05 || x >= 0.95) { continue }
                     XCTAssertEqual(hits.count, 1, "\(page) \(x),\(y)")
                 }
             }
