@@ -43,7 +43,7 @@ final class SettingsController: UIViewController {
             guard let self = self else { return }
             let status = APIKeyStore.save(self.api.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
             KeyboardSettings.model = self.model.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "gemini-2.5-flash"
-            let alert = UIAlertController(title: status == errSecSuccess ? "Saved" : "Keychain error", message: status == errSecSuccess ? "Enable Gemini in keyboard settings when you want to use it." : "Could not save API key (\(status)). Check signing entitlements.", preferredStyle: .alert)
+            let alert = UIAlertController(title: status == errSecSuccess ? "Saved" : "Keychain error", message: status == errSecSuccess ? "Enable Gemini in keyboard settings. If the keyboard cannot see this key, use its Import Gemini API key option." : "Could not save API key (\(status)). Check signing entitlements.", preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "OK", style: .default)); self.present(alert, animated: true)
         })
         stack.addArrangedSubview(button("Open-source credits", "credits") { [weak self] in

@@ -1,4 +1,5 @@
 import UIKit
+import Security
 
 final class TextBridge {
     var before: () -> String? = { nil }
@@ -279,7 +280,7 @@ final class KeyboardController: UIViewController {
         let p = makePanel("Settings")
         p.addArrangedSubview(note("English (India) · Offline typing. Height: \(Int(KeyboardSettings.height)) pt"))
         let slider = UISlider(); slider.minimumValue = 240; slider.maximumValue = 420; slider.value = Float(KeyboardSettings.height); slider.accessibilityLabel = "Keyboard height"
-        slider.addAction(UIAction { [weak self, weak slider] _ in if let slider = slider { KeyboardSettings.height = Double(slider.value); self?.bridge.heightChanged(CGFloat(slider.value)) } }, for: .valueChanged)
+        slider.addAction(UIAction { [weak slider] _ in if let slider = slider { KeyboardSettings.height = Double(slider.value) } }, for: .valueChanged)
         p.addArrangedSubview(slider)
         for (title, value, set) in [("Offline autocorrection", KeyboardSettings.correction, { KeyboardSettings.correction = $0 }), ("Swipe typing", KeyboardSettings.swipe, { KeyboardSettings.swipe = $0 }), ("Keypress pop-ups", KeyboardSettings.popups, { KeyboardSettings.popups = $0 }), ("Enable Gemini correction", KeyboardSettings.ai, { KeyboardSettings.ai = $0 })] as [(String, Bool, (Bool) -> Void)] {
             let row = UIStackView(); row.axis = .horizontal
@@ -287,7 +288,25 @@ final class KeyboardController: UIViewController {
             toggle.addAction(UIAction { _ in set(toggle.isOn) }, for: .valueChanged)
             row.addArrangedSubview(label); row.addArrangedSubview(toggle); p.addArrangedSubview(row)
         }
-        p.addArrangedSubview(note("Configure your Gemini API key in the Rahman Keyboard app. Network correction runs only when you tap Send to Gemini. Full Access is needed for Gemini and clipboard import."))
+        p.addArrangedSubview(note("Gemini model: " + KeyboardSettings.model + "\n" + (APIKeyStore.load().isEmpty ? "No API key configured in this keyboard." : "API key configured. Key text is hidden.")))
+        p.addArrangedSubview(button("Import Gemini API key from clipboard", id: "importGeminiKey") { [weak self] in
+            guard let self = self else { return }
+            guard self.bridge.fullAccess() else { self.showMessage("Enable Allow Full Access to import clipboard text."); return }
+            guard let key = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !key.isEmpty, key.count <= 512, !key.contains(where: { $0.isWhitespace }) else { self.showMessage("Copy your Gemini API key first, then import it here."); return }
+            let status = APIKeyStore.save(key)
+            self.showMessage(status == errSecSuccess ? "API key saved securely for this keyboard. Enable Gemini correction in settings when you want to use it." : "Could not save the key (\(status)). Check the signing configuration.")
+        })
+        p.addArrangedSubview(button("Import Gemini model ID from clipboard", id: "importGeminiModel") { [weak self] in
+            guard let self = self else { return }
+            guard self.bridge.fullAccess() else { self.showMessage("Enable Allow Full Access to import clipboard text."); return }
+            guard let model = UIPasteboard.general.string?.trimmingCharacters(in: .whitespacesAndNewlines), !model.isEmpty, model.count <= 100, model.allSatisfy({ $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-" || $0 == ".") }) else { self.showMessage("Copy a Gemini model ID, such as the model shown in Google AI Studio, then import it here."); return }
+            KeyboardSettings.model = model; self.showSettings()
+        })
+        p.addArrangedSubview(button("Delete Gemini API key", id: "deleteGeminiKey") { [weak self] in
+            let status = APIKeyStore.save("")
+            self?.showMessage(status == errSecSuccess ? "API key deleted." : "Could not delete the key (\(status)).")
+        })
+        p.addArrangedSubview(note("Importing a key does not add it to clipboard history. The key is stored in iOS Keychain. You can also configure it in the app when host settings sharing is available. Network correction runs only when you tap Send to Gemini. Full Access is needed for Gemini and clipboard import."))
     }
     private func showClipboard() {
         clips.reload()
@@ -318,7 +337,7 @@ final class KeyboardController: UIViewController {
     private func showMessage(_ message: String) { let p = makePanel("Keyboard"); p.addArrangedSubview(note(message)) }
     private func showAI() {
         let p = makePanel("Gemini correction")
-        guard KeyboardSettings.ai else { p.addArrangedSubview(note("Enable Gemini correction in keyboard settings, then add your API key in the app.")); return }
+        guard KeyboardSettings.ai else { p.addArrangedSubview(note("Enable Gemini correction in keyboard settings, then import your API key there or configure it in the app.")); return }
         guard bridge.fullAccess() else { p.addArrangedSubview(note("Enable Allow Full Access for network correction.")); return }
         let selected = bridge.selected()
         let text = selected ?? String((bridge.before() ?? "").suffix(4000))

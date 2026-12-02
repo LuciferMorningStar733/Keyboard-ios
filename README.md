@@ -24,8 +24,12 @@ App Groups and Keychain Sharing. Entitlements in this repository are templates:
 profile must authorize them, and both bundles must agree. A free signing route
 may remove or fail to provision these capabilities. If so, ordinary offline
 keyboard typing can still be tested, but shared host settings/API keys cannot be
-claimed functional. Never grant unrelated credentials to obtain installation.
-A properly provisioned build may require an Apple Developer account.
+claimed functional. Configure height, correction, Gemini key and model directly
+in keyboard settings instead. Direct key import uses the extension's own Keychain
+if shared Keychain access is not provisioned. Never grant unrelated credentials to obtain installation.
+Shared host-to-extension settings may require an Apple Developer profile that
+authorizes the matching groups; keyboard-local configuration does not depend on
+that shared-container path.
 
 After signing/installing: Settings → General → Keyboard → Keyboards → Add New
 Keyboard → Rahman Keyboard. Select it using the globe. Full Access is optional
@@ -56,8 +60,9 @@ The host app has a typing field and a production-surface preview.
 * Height slider (240–420 pt), clipboard import/history/pins/delete/clear,
   maximum 50 entries. iOS prevents background clipboard monitoring; import is
   explicit and may trigger a paste permission prompt.
-* Gemini correction: custom Keychain API key and configurable model in host app;
-  keyboard settings opt-in, explicit text preview/send, review/apply result,
+* Gemini correction: custom Keychain API key and configurable model in host app or directly in keyboard settings;
+  keyboard settings opt-in, explicit clipboard import for key/model, key deletion,
+  explicit text preview/send, review/apply result,
   stale-context guard, HTTPS ephemeral session, timeouts/error UI. No automatic
   upload of keystrokes. No API key is included. Live API operation is untested
   until a user-provided key is configured.

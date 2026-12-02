@@ -19,6 +19,14 @@ final class KeyboardUITests: XCTestCase {
         tap(0.29, 0.875); screenshot("numeric")
         tap(0.26, 0.125); tap(0.50, 0.375); tap(0.74, 0.625); tap(0.50, 0.875)
         XCTAssertEqual(app.textViews["previewText"].value as? String, "The 1590")
+        let originalHeight = canvas.frame.height
+        app.buttons["settings"].tap()
+        XCTAssertTrue(app.buttons["importGeminiKey"].exists)
+        XCTAssertTrue(app.buttons["importGeminiModel"].exists)
+        app.sliders["Keyboard height"].adjust(toNormalizedSliderPosition: 0.8)
+        app.buttons["panelDone"].tap()
+        XCTAssertGreaterThan(canvas.frame.height, originalHeight + 50)
+
     }
     private func screenshot(_ name: String) {
         let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot()); attachment.name = name; attachment.lifetime = .keepAlways; add(attachment)

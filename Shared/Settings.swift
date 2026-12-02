@@ -41,25 +41,38 @@ enum APIKeyStore {
         return String(prefix) + ".com.rahman.keyboard.keys"
     }()
 
-    static var query: [String: Any] {
-        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "RahmanKeyboard.Gemini", kSecAttrAccount as String: "api-key"]
+    private static var privateQuery: [String: Any] {
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "RahmanKeyboard.Gemini", kSecAttrAccount as String: "api-key"]
+    }
+    private static var sharedQuery: [String: Any] {
+        var q = privateQuery
         if let group = accessGroup { q[kSecAttrAccessGroup as String] = group }
         return q
     }
-    static func load() -> String {
+    private static func read(_ query: [String: Any]) -> String? {
         var q = query; q[kSecReturnData as String] = true; q[kSecMatchLimit as String] = kSecMatchLimitOne
         var value: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess, let data = value as? Data else { return "" }
-        return String(data: data, encoding: .utf8) ?? ""
+        guard SecItemCopyMatching(q as CFDictionary, &value) == errSecSuccess, let data = value as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
     }
-    @discardableResult static func save(_ value: String) -> OSStatus {
-        let q = query
-        if value.isEmpty { let status = SecItemDelete(q as CFDictionary); return status == errSecItemNotFound ? errSecSuccess : status }
+    static func load() -> String { read(sharedQuery) ?? read(privateQuery) ?? "" }
+    private static func write(_ value: String, query: [String: Any]) -> OSStatus {
         let attrs: [String: Any] = [kSecValueData as String: Data(value.utf8), kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]
-        let status = SecItemUpdate(q as CFDictionary, attrs as CFDictionary)
-        if status == errSecItemNotFound { return SecItemAdd(q.merging(attrs) { _, b in b } as CFDictionary, nil) }
+        let status = SecItemUpdate(query as CFDictionary, attrs as CFDictionary)
+        if status == errSecItemNotFound { return SecItemAdd(query.merging(attrs) { _, b in b } as CFDictionary, nil) }
         return status
     }
+    @discardableResult static func save(_ value: String) -> OSStatus {
+        if value.isEmpty {
+            let statuses = [sharedQuery, privateQuery].map { SecItemDelete($0 as CFDictionary) }
+            return statuses.first { ![errSecSuccess, errSecItemNotFound, errSecMissingEntitlement].contains($0) } ?? errSecSuccess
+        }
+        let status = write(value, query: sharedQuery)
+        // Free-account signers may remove shared keychain entitlements. Direct
+        // keyboard configuration still works in its own protected keychain.
+        return status == errSecMissingEntitlement ? write(value, query: privateQuery) : status
+    }
+
 }
 
 struct ClipEntry: Codable, Identifiable {
