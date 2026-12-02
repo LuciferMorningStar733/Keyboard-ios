@@ -53,7 +53,7 @@ final class KeyboardCanvas: UIView {
         case "space": return page == .numeric ? "␣" : ""
         case "emoji": return "☻"
         case "numeric": return "₁₂\n₃₄"
-        case "return": return returnLabel
+        case "return": return returnLabel == "search" ? "Search" : returnLabel
         default: return shifted && value.count == 1 && value.first!.isLetter ? value.uppercased() : value
         }
     }
@@ -74,7 +74,22 @@ final class KeyboardCanvas: UIView {
             if !(page == .numeric && k.x == 0 && k.y < 0.75 && !active.contains(k.value)) {
                 UIBezierPath(roundedRect: r, cornerRadius: round).fill()
             }
-            drawText(label(k.value), in: r, size: k.value == "space" ? 16 : ["ABC", "?123", "!?#", "=\\<", "numeric"].contains(k.value) ? 16 : page == .numeric ? 28 : 24)
+            var symbol: String?
+            switch k.value {
+            case "shift": symbol = capsLocked ? "capslock.fill" : shifted ? "shift.fill" : "shift"
+            case "delete": symbol = "delete.left"
+            case "emoji": symbol = "face.smiling"
+            case "return": symbol = returnLabel == "search" ? "magnifyingglass" : returnLabel == "↵" ? "return" : nil
+            default: break
+            }
+            if let symbol = symbol, let image = UIImage(systemName: symbol, withConfiguration: UIImage.SymbolConfiguration(pointSize: 25, weight: .regular))?.withTintColor(ink, renderingMode: .alwaysOriginal) {
+                let scale = min(1, (r.width - 10) / image.size.width, (r.height - 10) / image.size.height)
+                let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+                image.draw(in: CGRect(x: r.midX - size.width / 2, y: r.midY - size.height / 2, width: size.width, height: size.height))
+            } else {
+                let operatorSize: CGFloat = page == .numeric && ["+", "-", "*", "/", "="].contains(k.value) ? 18 : 28
+                drawText(label(k.value), in: r, size: k.value == "space" ? 16 : ["ABC", "?123", "!?#", "=\\<", "numeric"].contains(k.value) ? 16 : page == .numeric ? operatorSize : 24)
+            }
         }
         for f in fingers.values {
             if f.canSwipe && f.points.count > 2 {

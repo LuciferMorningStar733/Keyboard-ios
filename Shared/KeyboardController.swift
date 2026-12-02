@@ -89,9 +89,16 @@ final class KeyboardController: UIViewController {
     func addLexicon(_ words: [String]) { supplemental.formUnion(words.map { $0.lowercased() }) }
     func reloadSettings() {
         canvas.popups = KeyboardSettings.popups; canvas.swipeEnabled = KeyboardSettings.swipe
-        bridge.heightChanged(CGFloat(KeyboardSettings.height))
+        applyHeight()
         canvas.returnLabel = bridge.returnLabel()
         updateShift(); refreshSuggestions()
+    }
+    private func applyHeight() {
+        let ratio: Double = (canvas.page == .symbols || canvas.page == .more) ? 0.8 : 1
+        bridge.heightChanged(CGFloat(38 + (KeyboardSettings.height - 38) * ratio))
+    }
+    func setPage(_ page: KeyboardPage) {
+        canvas.page = page; applyHeight(); refreshSuggestions()
     }
     func contextChanged() {
         revision += 1
@@ -101,6 +108,13 @@ final class KeyboardController: UIViewController {
     private func button(_ title: String, id: String, action: @escaping () -> Void) -> UIButton {
         let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.setTitleColor(.white, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 17); b.accessibilityIdentifier = id
+        let icons = ["tools": "square.grid.2x2.fill", "clipboard": "list.clipboard", "ai": "character.bubble", "settings": "gearshape.fill", "next": "globe"]
+        if let name = icons[id] {
+            b.setTitle(nil, for: .normal)
+            b.setImage(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)), for: .normal)
+            b.tintColor = UIColor(red: 0.88, green: 0.92, blue: 0.98, alpha: 1)
+            b.accessibilityLabel = ["tools": "Tools", "clipboard": "Clipboard", "ai": "AI correction", "settings": "Settings", "next": "Next keyboard"][id]
+        }
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
@@ -123,11 +137,11 @@ final class KeyboardController: UIViewController {
             if Date().timeIntervalSince(lastShift) < 0.35 { canvas.capsLocked.toggle(); canvas.shifted = canvas.capsLocked }
             else { canvas.capsLocked = false; canvas.shifted.toggle() }
             lastShift = Date(); return
-        case "?123", "!?#": canvas.page = .symbols; refreshSuggestions(); return
-        case "=\\<": canvas.page = .more; refreshSuggestions(); return
-        case "ABC": canvas.page = .alphabet; refreshSuggestions(); return
-        case "numeric": canvas.page = .numeric; refreshSuggestions(); return
-        case "emoji": canvas.page = .emoji; return
+        case "?123", "!?#": setPage(.symbols); return
+        case "=\\<": setPage(.more); return
+        case "ABC": setPage(.alphabet); return
+        case "numeric": setPage(.numeric); return
+        case "emoji": setPage(.emoji); return
         case "delete":
             if let u = undo, bridge.selected() == nil, bridge.before()?.hasSuffix(u.corrected + u.suffix) == true {
                 for _ in (u.corrected + u.suffix) { bridge.delete() }; bridge.insert(u.original)
@@ -271,14 +285,14 @@ final class KeyboardController: UIViewController {
         let p = makePanel("Tools")
         for (title, action) in [("123 · Numeric keypad", "numeric"), ("☻ · Emoji", "emoji"), ("▣ · Clipboard", "clipboard"), ("AI · Correct text", "ai"), ("⚙ · Settings", "settings")] {
             p.addArrangedSubview(button(title, id: "tool_\(action)") { [weak self] in
-                if action == "numeric" || action == "emoji" { self?.canvas.page = action == "numeric" ? .numeric : .emoji; self?.panel?.removeFromSuperview(); self?.panel = nil }
+                if action == "numeric" || action == "emoji" { self?.setPage(action == "numeric" ? .numeric : .emoji); self?.panel?.removeFromSuperview(); self?.panel = nil }
                 else { self?.tool(action) }
             })
         }
     }
     private func showSettings() {
         let p = makePanel("Settings")
-        p.addArrangedSubview(note("English (India) · Offline typing. Height: \(Int(KeyboardSettings.height)) pt"))
+        p.addArrangedSubview(note("English (India) · Offline typing. Letter keyboard height: \(Int(KeyboardSettings.height)) pt"))
         let slider = UISlider(); slider.minimumValue = 240; slider.maximumValue = 420; slider.value = Float(KeyboardSettings.height); slider.accessibilityLabel = "Keyboard height"
         slider.addAction(UIAction { [weak slider] _ in if let slider = slider { KeyboardSettings.height = Double(slider.value) } }, for: .valueChanged)
         p.addArrangedSubview(slider)

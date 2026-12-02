@@ -26,7 +26,7 @@ final class KeyboardViewController: UIInputViewController {
         bridge.nextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
         bridge.returnLabel = { [weak self] in
             switch self?.textDocumentProxy.returnKeyType {
-            case .search: return "⌕"
+            case .search: return "search"
             case .go: return "Go"
             case .send: return "Send"
             case .done: return "Done"
@@ -44,8 +44,8 @@ final class KeyboardViewController: UIInputViewController {
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated); keyboard.reloadSettings()
         switch textDocumentProxy.keyboardType {
-        case .numberPad, .decimalPad, .asciiCapableNumberPad: keyboard.canvas.page = .numeric
-        default: keyboard.canvas.page = .alphabet
+        case .numberPad, .decimalPad, .asciiCapableNumberPad: keyboard.setPage(.numeric)
+        default: keyboard.setPage(.alphabet)
         }
     }
     override func textDidChange(_ textInput: UITextInput?) { keyboard?.contextChanged() }

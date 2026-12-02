@@ -45,7 +45,8 @@ The host app has a typing field and a production-surface preview.
 * Layouts transcribed from three reference photos: permanent alphabet number row,
   symbols with ₹, secondary symbols, calculator-style numeric pad, dark theme.
   Photos have perspective; exact pixel identity is **not yet established**.
-  Toolbar functions differ where iOS cannot provide Android microphone access.
+  Symbol pages keep the alphabet key-row height; the numeric pad uses larger
+  digit cells. Toolbar functions differ where iOS cannot provide Android microphone access.
   Suggestions replace the middle toolbar icons while typing; numeric pad retains the reference
   number grid rather than adding a redundant top number row.
 * Offline frequency-ranked two-edit symmetric-delete correction, common transpositions and
