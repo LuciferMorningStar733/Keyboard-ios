@@ -29,7 +29,7 @@ final class SettingsController: UIViewController {
         stack.addArrangedSubview(button("Open app settings", "openSettings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } })
         stack.addArrangedSubview(label("Try the installed keyboard here:"))
         text.font = .systemFont(ofSize: 20); text.layer.borderWidth = 1; text.layer.borderColor = UIColor.separator.cgColor; text.layer.cornerRadius = 10
-        text.autocorrectionType = .no; text.accessibilityIdentifier = "typingField"; text.heightAnchor.constraint(equalToConstant: 120).isActive = true; stack.addArrangedSubview(text)
+        text.autocorrectionType = .default; text.accessibilityIdentifier = "typingField"; text.heightAnchor.constraint(equalToConstant: 120).isActive = true; stack.addArrangedSubview(text)
         stack.addArrangedSubview(button("Layout & typing preview", "openPreview") { [weak self] in self?.navigationController?.pushViewController(PreviewController(), animated: false) })
         stack.addArrangedSubview(label("Gemini (optional)\nOnly text you explicitly send is transmitted to Google. API usage can incur charges on your Google account. Your key is stored in the iOS Keychain."))
         api.placeholder = "Custom Gemini API key"; api.isSecureTextEntry = true; api.text = APIKeyStore.load(); api.borderStyle = .roundedRect; api.autocorrectionType = .no; api.autocapitalizationType = .none; api.accessibilityIdentifier = "geminiKey"; stack.addArrangedSubview(api)

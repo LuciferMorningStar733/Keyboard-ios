@@ -8,7 +8,7 @@ final class KeyboardViewController: UIInputViewController {
         let bridge = TextBridge()
         bridge.before = { [weak self] in self?.textDocumentProxy.documentContextBeforeInput }
         bridge.after = { [weak self] in self?.textDocumentProxy.documentContextAfterInput }
-        bridge.selected = { [weak self] in self?.textDocumentProxy.selectedText }
+        bridge.selected = { [weak self] in self?.textDocumentProxy.selectedText.flatMap { $0.isEmpty ? nil : $0 } }
         bridge.insert = { [weak self] in self?.textDocumentProxy.insertText($0) }
         bridge.delete = { [weak self] in self?.textDocumentProxy.deleteBackward() }
         bridge.move = { [weak self] in self?.textDocumentProxy.adjustTextPosition(byCharacterOffset: $0) }
@@ -20,7 +20,7 @@ final class KeyboardViewController: UIInputViewController {
         }
         bridge.allowsCapitalization = { [weak self] in
             guard let proxy = self?.textDocumentProxy else { return false }
-            return proxy.autocapitalizationType != .none && ![.emailAddress, .URL].contains(proxy.keyboardType ?? .default)
+            return proxy.autocapitalizationType != UITextAutocapitalizationType.none && ![.emailAddress, .URL].contains(proxy.keyboardType ?? .default)
         }
         bridge.nextKeyboard = { [weak self] in self?.advanceToNextInputMode() }
         bridge.returnLabel = { [weak self] in

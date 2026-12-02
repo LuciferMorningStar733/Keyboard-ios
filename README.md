@@ -41,14 +41,14 @@ The host app has a typing field and a production-surface preview.
   symbols with ₹, secondary symbols, calculator-style numeric pad, dark theme.
   Photos have perspective; exact pixel identity is **not yet established**.
   Toolbar functions differ where iOS cannot provide Android microphone access.
-  Suggestions occupy a separate compact strip; numeric pad retains the reference
+  Suggestions replace the middle toolbar icons while typing; numeric pad retains the reference
   number grid rather than adding a redundant top number row.
-* Offline frequency-ranked single-edit correction, common transpositions and
-  spelling fixes, prefix completions, small authored next-word table,
+* Offline frequency-ranked two-edit symmetric-delete correction, common transpositions and
+  spelling fixes, prefix completions, 30,000 corpus bigrams plus an authored next-word table,
   English (India) vocabulary. Apple `UITextChecker` supplements suggestions
   (`en_IN` when available, otherwise `en_GB`, then `en_US`). Supplemental iOS
   lexicon words are protected from automatic replacement.
-* Original open-source Swift decoder with bounded edit generation, keyboard
+* Original open-source Swift decoder with a memory-mapped, two-delete prefix index, bounded edit generation, keyboard
   proximity costs and banded DTW swipe template matching over an attributed
   CC-BY-SA frequency lexicon. No proprietary Gboard/SwiftKey model. These
   engines **do not establish Gboard-level prediction or swipe accuracy**.
@@ -86,8 +86,8 @@ and Gemini with valid signing/full access. Simulator tests cannot prove these.
 
 ## Rebuild
 
-Install XcodeGen on macOS, run `xcodegen generate`, then build/test scheme
+Install XcodeGen on macOS, run `python3 scripts/build_delete_index.py`, then `xcodegen generate`, then build/test scheme
 `RahmanKeyboard`. `project.yml` is the source of truth. The repository includes
 the pinned lexicon; CI does not fetch a moving language model. See
 `Resources/lexicon-manifest.json` and `Resources/LEXICON-NOTICE.txt` for provenance.
-Code: MIT. Adapted word data: CC-BY-SA-4.0.
+Code: MIT. Adapted unigram data: CC-BY-SA-4.0. Bigrams: CC-BY-3.0.

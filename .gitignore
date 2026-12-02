@@ -3,3 +3,5 @@ build/
 *.xcodeproj/
 *.xcresult/
 __pycache__/
+
+Resources/deletes.bin

@@ -3,7 +3,10 @@ import XCTest
 final class KeyboardTests: XCTestCase {
     private func model() throws -> LanguageEngine {
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "en", withExtension: "txt"))
-        return LanguageEngine(text: try String(contentsOf: url))
+        let bundle = Bundle(for: Self.self)
+        let index = try Data(contentsOf: XCTUnwrap(bundle.url(forResource: "deletes", withExtension: "bin")), options: .mappedIfSafe)
+        let pairs = try String(contentsOf: XCTUnwrap(bundle.url(forResource: "bigrams", withExtension: "txt")))
+        return LanguageEngine(text: try String(contentsOf: url), deleteData: index, bigrams: pairs)
     }
     func testReferencePositionsAndNoDeadZones() {
         let alphabet = ReferenceLayout.keys(.alphabet)
@@ -57,6 +60,15 @@ final class KeyboardTests: XCTestCase {
         XCTAssertEqual(LanguageEngine.currentWord("hello, I'm"), "I'm")
         XCTAssertEqual(LanguageEngine.currentWord("hello 👨‍👩‍👧‍👦"), "")
         XCTAssertGreaterThan(m.frequencies.count, 40000)
+    }
+    func testTwoEditLookupAndDamerauDistance() throws {
+        XCTAssertEqual(DeleteIndex.distance("recieve", "receive"), 1)
+        XCTAssertEqual(DeleteIndex.distance("keyboarrd", "keyboard"), 1)
+        XCTAssertEqual(DeleteIndex.distance("keyboarrf", "keyboard"), 2)
+        XCTAssertGreaterThan(DeleteIndex.distance("cat", "elephant"), 2)
+        let m = try model()
+        XCTAssertTrue(m.suggestions(for: "keyboarrf").contains("keyboard"))
+        XCTAssertNil(DeleteIndex(data: Data(repeating: 0, count: 100), lexicon: "test"))
     }
     func testPredictions() throws {
         let m = try model()

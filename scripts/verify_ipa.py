@@ -18,6 +18,8 @@ with tempfile.TemporaryDirectory() as temp:
         arches = subprocess.check_output(['lipo','-archs',str(executable)],text=True).strip()
         assert 'arm64' in arches, arches
         assert (bundle/'en.txt').is_file(), 'Offline lexicon missing'
+        assert (bundle/'deletes.bin').stat().st_size > 1000000, 'Delete index missing'
+        assert (bundle/'bigrams.txt').is_file(), 'Context model missing'
         assert (bundle/'LEXICON-NOTICE.txt').is_file(), 'Attribution missing'
         result = subprocess.run(['codesign','-dv',str(bundle)],capture_output=True,text=True)
         assert result.returncode != 0 and not (bundle/'_CodeSignature').exists(), 'Expected unsigned IPA'

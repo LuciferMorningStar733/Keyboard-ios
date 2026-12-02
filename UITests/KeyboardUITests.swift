@@ -7,7 +7,8 @@ final class KeyboardUITests: XCTestCase {
         let canvas = app.otherElements["keyboardCanvas"]
         XCTAssertTrue(canvas.waitForExistence(timeout: 5))
         // Model must have populated suggestion bar before correction checks.
-        XCTAssertTrue(app.buttons["suggestion_I"].waitForExistence(timeout: 10))
+        let ready = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "ready"), object: canvas)
+        XCTAssertEqual(XCTWaiter.wait(for: [ready], timeout: 15), .completed)
         func tap(_ x: Double, _ y: Double) { canvas.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)).tap() }
         // Fresh sentence => capitalised T. Type a real typo and a boundary.
         tap(0.45, 0.30); tap(0.25, 0.30); tap(0.60, 0.50); tap(0.55, 0.90)

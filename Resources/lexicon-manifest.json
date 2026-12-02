@@ -6,5 +6,13 @@
   "bundled_sha256": "333980a98c932aee45b2bea09c2ab048b949fa1d4b5ae33ef85baf29413cb456",
   "words": 46797,
   "license": "CC-BY-SA-4.0",
-  "changes": "ASCII English word filtering plus original India supplement"
+  "changes": "ASCII English word filtering plus original India supplement",
+  "bigrams": {
+    "source": "https://github.com/wolfgarbe/SymSpell",
+    "revision": "91fe939e9c1259813ee817e95239629c5badf8ec",
+    "pairs": 30000,
+    "source_sha256": "fd892a160184101dd7ae807ac5a302d01fcea1c47304181a8ed7ed9c94545bcd",
+    "bundled_sha256": "ced6ace1f33bf8467ae560a7051dd6e831b217a93cf27ef438bd81a39229af63",
+    "license": "CC-BY-3.0"
+  }
 }

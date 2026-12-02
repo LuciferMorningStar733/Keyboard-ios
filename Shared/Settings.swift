@@ -7,7 +7,7 @@ enum KeyboardSettings {
     static let group = "group.com.rahman.keyboard"
     static var store: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
     static var height: Double {
-        get { let v = store.double(forKey: "height"); return v == 0 ? 320 : min(420, max(240, v)) }
+        get { let v = store.double(forKey: "height"); return v == 0 ? 284 : min(420, max(240, v)) }
         set { store.set(min(420, max(240, newValue)), forKey: "height") }
     }
     static var correction: Bool { get { store.object(forKey: "correction") as? Bool ?? true } set { store.set(newValue, forKey: "correction") } }
@@ -20,11 +20,24 @@ enum KeyboardSettings {
 /// Shared keychain access group is resolved from the signed entitlement prefix.
 /// Both targets must be re-signed with the same team and access group.
 enum APIKeyStore {
-    static var accessGroup: String? {
-        guard let group = Bundle.main.object(forInfoDictionaryKey: "SharedKeychainGroup") as? String,
-              !group.contains("$("), group != "com.rahman.keyboard.keys" else { return nil }
-        return group
-    }
+    static let accessGroup: String? = {
+        // Re-signing tools do not consistently expand custom Info.plist prefixes.
+        // Ask Keychain for this installation's default access-group prefix.
+        let probe: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "RahmanKeyboard.GroupProbe", kSecAttrAccount as String: "prefix"]
+        var add = probe; add[kSecValueData as String] = Data()
+        let status = SecItemAdd(add as CFDictionary, nil)
+        guard status == errSecSuccess || status == errSecDuplicateItem else { return nil }
+        var read = probe; read[kSecReturnAttributes as String] = true
+        var result: CFTypeRef?
+        let found = SecItemCopyMatching(read as CFDictionary, &result)
+        SecItemDelete(probe as CFDictionary)
+        guard found == errSecSuccess, let attributes = result as? [String: Any],
+              let group = attributes[kSecAttrAccessGroup as String] as? String,
+              let prefix = group.split(separator: ".").first else { return nil }
+        return String(prefix) + ".com.rahman.keyboard.keys"
+    }()
+
     static var query: [String: Any] {
         var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "RahmanKeyboard.Gemini", kSecAttrAccount as String: "api-key"]
         if let group = accessGroup { q[kSecAttrAccessGroup as String] = group }
@@ -57,7 +70,7 @@ final class ClipboardStore {
     private let local = UserDefaults.standard
     init() { reload() }
     func reload() {
-        let data = KeyboardSettings.store.data(forKey: "clipboard") ?? local.data(forKey: "clipboard")
+        let data = local.data(forKey: "clipboard") ?? KeyboardSettings.store.data(forKey: "clipboard")
         entries = data.flatMap { try? JSONDecoder().decode([ClipEntry].self, from: $0) } ?? []
         entries.sort { $0.pinned != $1.pinned ? $0.pinned : $0.date > $1.date }
     }

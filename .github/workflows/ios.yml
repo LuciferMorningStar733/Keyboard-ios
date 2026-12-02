@@ -16,6 +16,7 @@ jobs:
           xcodebuild -version
           brew install xcodegen
           xcodegen --version
+          python3 scripts/build_delete_index.py
           xcodegen generate
       - name: Create iPhone simulator
         run: |

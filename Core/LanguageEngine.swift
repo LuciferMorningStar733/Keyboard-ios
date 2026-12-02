@@ -10,12 +10,14 @@ public struct RankedWord: Equatable {
 public final class LanguageEngine {
     public let frequencies: [String: Int]
     private let sorted: [String]
+    private let deleteIndex: DeleteIndex?
+    private let context: [String: [RankedWord]]
     private let prefix: [String: [String]]
     private let endpoints: [String: [String]]
     private static let alphabet = Array("abcdefghijklmnopqrstuvwxyz")
     public static let fixes = ["teh":"the", "hte":"the", "adn":"and", "dont":"don't", "doesnt":"doesn't", "didnt":"didn't", "cant":"can't", "im":"I'm", "ive":"I've", "youre":"you're", "thier":"their", "recieve":"receive", "becuase":"because", "definately":"definitely", "tomorow":"tomorrow", "tommorow":"tomorrow", "plz":"please"]
     private let nextWords: [String: [String]] = ["how":["are", "is", "much"], "i":["am", "have", "will"], "thank":["you"], "see":["you"], "good":["morning", "night", "evening"], "are":["you", "we", "the"], "will":["be", "you", "have"], "please":["send", "let", "check"], "let":["me", "us"], "on":["the", "my", "a"], "in":["the", "a", "India"], "going":["to", "home", "out"], "see you":["soon", "tomorrow", "there"]]
-    public init(text: String) {
+    public init(text: String, deleteData: Data? = nil, bigrams: String = "") {
         var counts: [String: Int] = [:]
         for line in text.split(separator: "\n") {
             let parts = line.split(separator: " ")
@@ -25,6 +27,14 @@ public final class LanguageEngine {
             counts[w] = max(counts[w] ?? 0, n)
         }
         frequencies = counts
+        deleteIndex = deleteData.flatMap { DeleteIndex(data: $0, lexicon: text) }
+        var contexts: [String: [RankedWord]] = [:]
+        for line in bigrams.split(separator: "\n") {
+            let parts = line.split(separator: " ")
+            guard parts.count == 3, let count = Double(parts[2]) else { continue }
+            contexts[String(parts[0]), default: []].append(RankedWord(word: String(parts[1]), score: count))
+        }
+        context = contexts.mapValues { $0.sorted { $0.score > $1.score } }
         sorted = counts.keys.sorted { counts[$0]! == counts[$1]! ? $0 < $1 : counts[$0]! > counts[$1]! }
         var p: [String: [String]] = [:], e: [String: [String]] = [:]
         for w in sorted {
@@ -38,28 +48,30 @@ public final class LanguageEngine {
     }
     public func suggestions(for input: String, previous: String = "") -> [String] {
         let w = input.lowercased()
-        if w.isEmpty { return nextWords[previous.lowercased()] ?? ["I", "the", "you"] }
+        if w.isEmpty {
+            return nextWords[previous.lowercased()] ?? context[previous.lowercased()]?.prefix(3).map(\.word) ?? ["I", "the", "you"]
+        }
         var result: [String] = []
         if let fix = Self.fixes[w] { result.append(fix) }
         if frequencies[w] != nil { result.append(w) }
         let p = prefix[String(w.prefix(4))] ?? []
         result += p.filter { $0.hasPrefix(w) && $0 != w }.prefix(3)
-        if result.count < 3 { result += edits(w).prefix(3).map(\.word) }
+        if result.count < 3 { result += edits(w, previous: previous).prefix(3).map(\.word) }
         var seen = Set<String>()
         return result.filter { seen.insert($0).inserted }.prefix(3).map { Self.matchCase($0, input) }
     }
-    public func correction(for input: String) -> String? {
+    public func correction(for input: String, previous: String = "") -> String? {
         let w = input.lowercased()
         guard w.count >= 2, w.count <= 24, !input.allSatisfy({ !$0.isLetter || $0.isUppercase }) else { return nil }
         if let fix = Self.fixes[w] { return Self.matchCase(fix, input) }
         guard frequencies[w] == nil, w.allSatisfy({ $0.isLetter }) else { return nil }
-        let ranked = edits(w)
+        let ranked = edits(w, previous: previous)
         guard let best = ranked.first, (frequencies[best.word] ?? 0) > 10000 else { return nil }
         // Avoid aggressive changes when two plausible words are close.
         if ranked.count > 1 && best.score - ranked[1].score < 0.45 { return nil }
         return Self.matchCase(best.word, input)
     }
-    private func edits(_ word: String) -> [RankedWord] {
+    private func edits(_ word: String, previous: String = "") -> [RankedWord] {
         let chars = Array(word)
         guard !chars.isEmpty, chars.count <= 24 else { return [] }
         var candidates: [String: Double] = [:]
@@ -77,6 +89,18 @@ public final class LanguageEngine {
             if i + 1 < chars.count { c = chars; c.swapAt(i, i + 1); add(c, cost: 0.8) }
         }
         for i in 0...chars.count { for a in Self.alphabet { var c = chars; c.insert(a, at: i); add(c, cost: 1.8) } }
+        if let index = deleteIndex, word.count >= 3 {
+            for id in index.candidates(word) where id < sorted.count {
+                let candidate = sorted[id]
+                let distance = DeleteIndex.distance(word, candidate)
+                if distance <= 2, candidate != word {
+                    candidates[candidate] = max(candidates[candidate] ?? -100, log(Double(frequencies[candidate] ?? 1) + 1) - Double(distance) * 2.8)
+                }
+            }
+        }
+        if let pairs = context[previous.lowercased()] {
+            for pair in pairs where candidates[pair.word] != nil { candidates[pair.word, default: 0] += log(1 + pair.score) * 0.12 }
+        }
         return candidates.map { RankedWord(word: $0.key, score: $0.value) }.sorted { $0.score == $1.score ? $0.word < $1.word : $0.score > $1.score }
     }
     public static func matchCase(_ candidate: String, _ source: String) -> String {

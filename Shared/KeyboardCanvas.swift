@@ -60,12 +60,20 @@ final class KeyboardCanvas: UIView {
     override func draw(_ rect: CGRect) {
         background.setFill(); UIRectFill(bounds)
         let active = Set(fingers.values.map(\.key))
+        if page == .numeric {
+            special.setFill()
+            UIBezierPath(roundedRect: CGRect(x: 2.5, y: 3.5, width: bounds.width * 0.14 - 5, height: bounds.height * 0.75 - 7), cornerRadius: 7).fill()
+            ink.withAlphaComponent(0.6).setStroke()
+            let line = UIBezierPath(); line.move(to: CGPoint(x: bounds.width * 0.14 - 7, y: 12)); line.addLine(to: CGPoint(x: bounds.width * 0.14 - 7, y: bounds.height * 0.50)); line.lineWidth = 1; line.stroke()
+        }
         for k in specs {
             let r = cell(k).insetBy(dx: 2.5, dy: 3.5)
             let isSpecial = k.value.count > 1 || ["+", "-", "*", "/", "%"].contains(k.value) && page == .numeric
             (active.contains(k.value) ? UIColor(red: 0.42, green: 0.47, blue: 0.58, alpha: 1) : isSpecial ? special : normal).setFill()
             let round = ["?123", "ABC", "return"].contains(k.value) ? r.height / 2 : 7.0
-            UIBezierPath(roundedRect: r, cornerRadius: round).fill()
+            if !(page == .numeric && k.x == 0 && k.y < 0.75 && !active.contains(k.value)) {
+                UIBezierPath(roundedRect: r, cornerRadius: round).fill()
+            }
             drawText(label(k.value), in: r, size: k.value == "space" ? 16 : ["ABC", "?123", "!?#", "=\\<", "numeric"].contains(k.value) ? 16 : page == .numeric ? 28 : 24)
         }
         for f in fingers.values {
@@ -111,7 +119,7 @@ final class KeyboardCanvas: UIView {
                 let p = sample.location(in: self)
                 if f.points.last!.distance(p) > 2 { f.points.append(p) }
             }
-            if f.key == "space", let first = f.points.first, let last = f.points.last {
+            if f.key == "space", fingers.count == 1, let first = f.points.first, let last = f.points.last {
                 let steps = Int((last.x - first.x) / 12)
                 if abs(last.x - first.x) > 18 { if !f.repeated { dispatch(order.cancel(f.ticket)) }; onCursor?(steps - f.cursorSteps); f.cursorSteps = steps; f.repeated = true }
             }
@@ -137,7 +145,7 @@ final class KeyboardCanvas: UIView {
     }
     private func repeatDelete() {
         for id in Array(fingers.keys) {
-            guard var f = fingers[id], f.key == "delete", Date().timeIntervalSince(f.started) > 0.4 else { continue }
+            guard fingers.count == 1, var f = fingers[id], f.key == "delete", Date().timeIntervalSince(f.started) > 0.4 else { continue }
             if !f.repeated { dispatch(order.finish(f.ticket, value: .key("delete"))); f.repeated = true; fingers[id] = f }
             else { onKey?("delete") }
         }

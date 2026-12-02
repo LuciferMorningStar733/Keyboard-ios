@@ -1,0 +1,9 @@
+English bigram data adapted from Wolf Garbe's SymSpell repository,
+https://github.com/wolfgarbe/SymSpell, revision
+91fe939e9c1259813ee817e95239629c5badf8ec,
+SymSpell/frequency_bigramdictionary_en_243_342.txt.
+Source: Google Books Ngram data, CC-BY-3.0,
+https://creativecommons.org/licenses/by/3.0/.
+Changes: retain 30,000 most frequent pairs whose terms occur in our lexicon.
+No endorsement implied. SymSpell source code is MIT licensed; our compact Swift
+lookup is an independent implementation of the symmetric-delete method.

@@ -20,6 +20,7 @@ final class KeyboardController: UIViewController {
     let canvas = KeyboardCanvas()
     private let toolbar = UIStackView()
     private let suggestionBar = UIStackView()
+    private let defaultTools = UIStackView()
     private let stack = UIStackView()
     private let status = UILabel()
     private var panel: UIView?
@@ -47,13 +48,24 @@ final class KeyboardController: UIViewController {
         stack.axis = .vertical; stack.spacing = 0; stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo: view.topAnchor), stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor), stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
-        toolbar.axis = .horizontal; toolbar.distribution = .fillEqually
-        for (label, action) in [("▦", "tools"), ("▣", "clipboard"), ("AI", "ai"), ("⚙", "settings"), ("🌐", "next")] {
-            toolbar.addArrangedSubview(button(label, id: action) { [weak self] in self?.tool(action) })
+        toolbar.axis = .horizontal; toolbar.distribution = .fill
+        let tools = button("▦", id: "tools") { [weak self] in self?.tool("tools") }
+        let next = button("🌐", id: "next") { [weak self] in self?.tool("next") }
+        let middle = UIView()
+        toolbar.addArrangedSubview(tools); toolbar.addArrangedSubview(middle); toolbar.addArrangedSubview(next)
+        tools.widthAnchor.constraint(equalToConstant: 40).isActive = true
+        next.widthAnchor.constraint(equalToConstant: 40).isActive = true
+        defaultTools.axis = .horizontal; defaultTools.distribution = .fillEqually
+        for (label, action) in [("▣", "clipboard"), ("AI", "ai"), ("⚙", "settings")] {
+            defaultTools.addArrangedSubview(button(label, id: action) { [weak self] in self?.tool(action) })
         }
-        stack.addArrangedSubview(toolbar); toolbar.heightAnchor.constraint(equalToConstant: 38).isActive = true
         suggestionBar.axis = .horizontal; suggestionBar.distribution = .fillEqually
-        stack.addArrangedSubview(suggestionBar); suggestionBar.heightAnchor.constraint(equalToConstant: 31).isActive = true
+        for bar in [defaultTools, suggestionBar] {
+            bar.translatesAutoresizingMaskIntoConstraints = false; middle.addSubview(bar)
+            NSLayoutConstraint.activate([bar.topAnchor.constraint(equalTo: middle.topAnchor), bar.bottomAnchor.constraint(equalTo: middle.bottomAnchor), bar.leadingAnchor.constraint(equalTo: middle.leadingAnchor), bar.trailingAnchor.constraint(equalTo: middle.trailingAnchor)])
+        }
+        suggestionBar.isHidden = true
+        stack.addArrangedSubview(toolbar); toolbar.heightAnchor.constraint(equalToConstant: 38).isActive = true
         stack.addArrangedSubview(canvas)
         status.textColor = .white; status.font = .systemFont(ofSize: 11); status.textAlignment = .center; status.numberOfLines = 2
         stack.addArrangedSubview(status); status.heightAnchor.constraint(equalToConstant: 0).isActive = true
@@ -64,8 +76,10 @@ final class KeyboardController: UIViewController {
         reloadSettings()
         worker.async { [weak self] in
             guard let url = Bundle.main.url(forResource: "en", withExtension: "txt"), let text = try? String(contentsOf: url) else { return }
-            let engine = LanguageEngine(text: text)
-            DispatchQueue.main.async { self?.engine = engine; self?.refreshSuggestions() }
+            let index = Bundle.main.url(forResource: "deletes", withExtension: "bin").flatMap { try? Data(contentsOf: $0, options: .mappedIfSafe) }
+            let pairs = Bundle.main.url(forResource: "bigrams", withExtension: "txt").flatMap { try? String(contentsOf: $0) } ?? ""
+            let engine = LanguageEngine(text: text, deleteData: index, bigrams: pairs)
+            DispatchQueue.main.async { self?.engine = engine; self?.canvas.accessibilityValue = "ready"; self?.refreshSuggestions() }
         }
     }
     func addLexicon(_ words: [String]) { supplemental.formUnion(words.map { $0.lowercased() }) }
@@ -128,7 +142,7 @@ final class KeyboardController: UIViewController {
         let word = LanguageEngine.currentWord(before)
         undo = nil
         if KeyboardSettings.correction && bridge.allowsCorrection() && bridge.selected() == nil && !supplemental.contains(word.lowercased()),
-           let correction = engine?.correction(for: word), correction != word {
+           let correction = engine?.correction(for: word, previous: before.dropLast(word.count).split(whereSeparator: { !$0.isLetter }).last.map(String.init) ?? ""), correction != word {
             for _ in word { bridge.delete() }; bridge.insert(correction)
             undo = (word, correction, boundary)
         }
@@ -160,6 +174,9 @@ final class KeyboardController: UIViewController {
     }
     private func showSuggestions(_ words: [String]) {
         suggestions = words
+        let before = bridge.before() ?? ""
+        let show = !words.isEmpty && !before.isEmpty && (before.last?.isLetter == true || before.last?.isWhitespace == true)
+        suggestionBar.isHidden = !show; defaultTools.isHidden = show
         for v in suggestionBar.arrangedSubviews { suggestionBar.removeArrangedSubview(v); v.removeFromSuperview() }
         for w in words { suggestionBar.addArrangedSubview(button(w, id: "suggestion_\(w)") { [weak self] in self?.choose(w) }) }
     }
