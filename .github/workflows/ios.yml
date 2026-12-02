@@ -22,12 +22,8 @@ jobs:
           python3 scripts/build_delete_index.py
           xcodegen generate
       - name: Create iPhone simulator
-        run: |
-          RUNTIME=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; r=[x for x in json.load(sys.stdin)["runtimes"] if x["isAvailable"] and x["identifier"].startswith("com.apple.CoreSimulator.SimRuntime.iOS")]; print(sorted(r,key=lambda x:tuple(map(int,x["version"].split("."))))[-1]["identifier"])')
-          DEVICE=$(xcrun simctl create 'Keyboard iPhone 14 Plus' com.apple.CoreSimulator.SimDeviceType.iPhone-14-Plus "$RUNTIME")
-          echo "SIMULATOR_ID=$DEVICE" >> "$GITHUB_ENV"
-          xcrun simctl boot "$DEVICE"
-          xcrun simctl bootstatus "$DEVICE" -b
+        timeout-minutes: 10
+        run: python3 scripts/create_simulator.py
       - name: Compile simulator app, extension and tests
         timeout-minutes: 10
         run: |
