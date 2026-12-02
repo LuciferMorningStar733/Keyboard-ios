@@ -103,7 +103,8 @@ final class KeyboardCanvas: UIView {
             case "return": symbol = returnLabel == "search" ? "search" : returnLabel == "↵" ? "return" : nil
             default: break
             }
-            let scale = bounds.width / 428
+            // Wide landscape cells must not enlarge glyphs past the row height.
+            let scale = min(bounds.width / 428, bounds.height / 244)
             if let symbol = symbol {
                 let side = min(r.width - 8, r.height - 8, 32 * scale)
                 AndroidStyle.icon(symbol, size: side).draw(in: CGRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side))
