@@ -51,5 +51,24 @@ for page, expected in reference['pages'].items():
     errors={k:float(np.max(np.abs(np.array(v)-np.array(expected[k])))) for k,v in metrics.items()}
     assert all(v <= (.006 if 'ink_height' in k else reference['tolerance_width_fraction']) for k,v in errors.items()), (page,errors)
     report['pages'][page]={'screenshot':matches[0]['exportedFileName'],'dimensions_px':[width,height],'measurements':metrics,'maximum_error_width_fraction':max(errors.values()),'passed':True}
+# Glass does not use flat-colour key backgrounds. Its UI tests compare every
+# accessibility touch frame before/after switching, then exercise actual typing.
+report['glass_captures'] = {}
+means = {}
+for appearance in ['light','dark']:
+    for page in ['alphabet','symbols','numeric']:
+        name = 'glass-'+appearance+'-'+page
+        matches = [a for a in attachments if a['suggestedHumanReadableName'].startswith(name+'_')]
+        assert len(matches)==1, name
+        source=root/matches[0]['exportedFileName']; capture=cv2.imread(str(source))
+        assert capture is not None
+        h,w=capture.shape[:2]
+        assert abs(h/w-300/428)<.01, (name,'unexpected surface size',w,h)
+        assert np.std(capture)>15, (name,'empty capture')
+        if page=='alphabet': means[appearance]=float(np.mean(capture))
+        shutil.copyfile(source,Path('build')/(name+'.png'))
+        report['glass_captures'][name]={'dimensions_px':[w,h],'passed':True}
+assert means['light'] > means['dark']+25, ('Light/dark appearance did not change',means)
+report['glass_appearance_mean_pixels']=means
 Path('build/layout-verification.json').write_text(json.dumps(report,indent=2))
 print(json.dumps(report,indent=2))

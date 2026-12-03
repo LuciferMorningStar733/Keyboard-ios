@@ -20,6 +20,7 @@ final class TextBridge {
 final class KeyboardController: UIViewController {
     let bridge: TextBridge
     let canvas = KeyboardCanvas()
+    private let material = KeyboardMaterialView()
     private let toolbar = UIStackView()
     private let suggestionBar = UIStackView()
     private let defaultTools = UIStackView()
@@ -48,7 +49,9 @@ final class KeyboardController: UIViewController {
     deinit { aiTask?.cancel(); suggestionWork?.cancel() }
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = UIColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 1)
+        view.accessibilityIdentifier = "keyboardSurface"
+        material.frame = view.bounds; material.autoresizingMask = [.flexibleWidth,.flexibleHeight]
+        view.addSubview(material)
         stack.axis = .vertical; stack.spacing = 0; stack.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(stack)
         NSLayoutConstraint.activate([stack.topAnchor.constraint(equalTo: view.topAnchor), stack.leadingAnchor.constraint(equalTo: view.leadingAnchor), stack.trailingAnchor.constraint(equalTo: view.trailingAnchor), stack.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
@@ -88,10 +91,33 @@ final class KeyboardController: UIViewController {
     }
     func addLexicon(_ words: [String]) { supplemental.formUnion(words.map { $0.lowercased() }) }
     func reloadSettings() {
+        applyAppearance()
         canvas.popups = KeyboardSettings.popups; canvas.swipeEnabled = KeyboardSettings.swipe
         applyHeight()
         canvas.returnLabel = bridge.returnLabel()
         updateShift(); refreshSuggestions()
+    }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection)
+        if isViewLoaded { applyAppearance() }
+    }
+    private func applyAppearance() {
+        let glass = KeyboardSettings.theme == .glass
+        material.theme = KeyboardSettings.theme; canvas.theme = KeyboardSettings.theme
+        view.backgroundColor = glass ? .systemBackground : UIColor(red:0.10,green:0.11,blue:0.14,alpha:1)
+        view.layer.cornerRadius = glass ? 22 : 0
+        view.layer.maskedCorners = [.layerMinXMinYCorner,.layerMaxXMinYCorner]; view.clipsToBounds = true
+        panel?.backgroundColor = glass ? .secondarySystemBackground : UIColor(red:0.12,green:0.13,blue:0.17,alpha:1)
+        func recolor(_ root: UIView) {
+            if let b = root as? UIButton {
+                b.setTitleColor(glass ? .label : .white,for:.normal)
+                b.tintColor = glass ? .label : AndroidStyle.ink
+                if let image = b.image(for:.normal) { b.setImage(image.withRenderingMode(.alwaysTemplate),for:.normal) }
+                return
+            } else if let label = root as? UILabel { label.textColor = glass ? .secondaryLabel : .lightGray }
+            root.subviews.forEach(recolor)
+        }
+        recolor(view)
     }
     private func applyHeight() {
         bridge.heightChanged(CGFloat(KeyboardSettings.height))
@@ -105,19 +131,20 @@ final class KeyboardController: UIViewController {
         updateShift(); refreshSuggestions()
     }
     private func button(_ title: String, id: String, action: @escaping () -> Void) -> UIButton {
-        let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.setTitleColor(.white, for: .normal)
+        let b = UIButton(type: .system); b.setTitle(title, for: .normal); b.setTitleColor(KeyboardSettings.theme == .glass ? .label : .white, for: .normal)
         b.titleLabel?.font = .systemFont(ofSize: 17); b.accessibilityIdentifier = id
         let icons = ["tools": "square.grid.2x2.fill", "clipboard": "list.clipboard", "ai": "character.bubble", "settings": "gearshape.fill", "next": "globe"]
         if ["tools", "clipboard", "translate", "mic"].contains(id) {
-            b.setTitle(nil, for: .normal); b.setImage(AndroidStyle.icon(id, size: 24), for: .normal)
+            b.setTitle(nil, for: .normal); b.setImage(AndroidStyle.icon(id, size: 24).withRenderingMode(.alwaysTemplate), for: .normal)
             b.accessibilityLabel = ["tools":"Tools", "clipboard":"Clipboard", "translate":"Translate", "mic":"Dictation help"][id]
             if id == "mic" { b.backgroundColor = UIColor.white.withAlphaComponent(0.08); b.layer.cornerRadius = 20 }
         } else if let name = icons[id] {
             b.setTitle(nil, for: .normal)
             b.setImage(UIImage(systemName: name, withConfiguration: UIImage.SymbolConfiguration(pointSize: 20, weight: .medium)), for: .normal)
-            b.tintColor = UIColor(red: 0.88, green: 0.92, blue: 0.98, alpha: 1)
+            b.tintColor = KeyboardSettings.theme == .glass ? .label : AndroidStyle.ink
             b.accessibilityLabel = ["tools": "Tools", "clipboard": "Clipboard", "ai": "AI correction", "settings": "Settings", "next": "Next keyboard"][id]
         }
+        b.tintColor = KeyboardSettings.theme == .glass ? .label : AndroidStyle.ink
         b.addAction(UIAction { _ in action() }, for: .touchUpInside)
         return b
     }
@@ -272,7 +299,7 @@ final class KeyboardController: UIViewController {
     }
     private func makePanel(_ title: String) -> UIStackView {
         panel?.removeFromSuperview()
-        let backdrop = UIView(); backdrop.backgroundColor = UIColor(red: 0.12, green: 0.13, blue: 0.17, alpha: 1)
+        let backdrop = UIView(); backdrop.backgroundColor = KeyboardSettings.theme == .glass ? .secondarySystemBackground : UIColor(red:0.12,green:0.13,blue:0.17,alpha:1)
         backdrop.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(backdrop)
         NSLayoutConstraint.activate([backdrop.leadingAnchor.constraint(equalTo: view.leadingAnchor), backdrop.trailingAnchor.constraint(equalTo: view.trailingAnchor), backdrop.topAnchor.constraint(equalTo: view.topAnchor), backdrop.bottomAnchor.constraint(equalTo: view.bottomAnchor)])
         let close = button("\(title)  ·  Done", id: "panelDone") { [weak self] in self?.panel?.removeFromSuperview(); self?.panel = nil; self?.reloadSettings() }
@@ -284,7 +311,7 @@ final class KeyboardController: UIViewController {
         panel = backdrop; return items
     }
     private func note(_ text: String) -> UILabel {
-        let l = UILabel(); l.text = text; l.textColor = .lightGray; l.font = .systemFont(ofSize: 13); l.numberOfLines = 0; return l
+        let l = UILabel(); l.text = text; l.textColor = KeyboardSettings.theme == .glass ? .secondaryLabel : .lightGray; l.font = .systemFont(ofSize: 13); l.numberOfLines = 0; return l
     }
     private func showTools() {
         let p = makePanel("Tools")
@@ -298,6 +325,16 @@ final class KeyboardController: UIViewController {
     private func showSettings() {
         let p = makePanel("Settings")
         p.addArrangedSubview(note("English (India) · Offline typing. Letter keyboard height: \(Int(KeyboardSettings.height)) pt"))
+        p.addArrangedSubview(note("Appearance"))
+        let themes = UISegmentedControl(items:KeyboardTheme.allCases.map(\.title))
+        themes.selectedSegmentIndex = KeyboardTheme.allCases.firstIndex(of:KeyboardSettings.theme) ?? 0
+        themes.accessibilityIdentifier = "themePicker"
+        themes.addAction(UIAction { [weak self,weak themes] _ in
+            guard let themes = themes else { return }
+            KeyboardSettings.theme = KeyboardTheme.allCases[themes.selectedSegmentIndex]
+            self?.applyAppearance()
+        },for:.valueChanged)
+        p.addArrangedSubview(themes)
         let slider = UISlider(); slider.minimumValue = 240; slider.maximumValue = 420; slider.value = Float(KeyboardSettings.height); slider.accessibilityLabel = "Keyboard height"
         slider.addAction(UIAction { [weak slider] _ in if let slider = slider { KeyboardSettings.height = Double(slider.value) } }, for: .valueChanged)
         p.addArrangedSubview(slider)

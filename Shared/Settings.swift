@@ -13,6 +13,10 @@ enum KeyboardSettings {
         get { let v = store.double(forKey: "height"); return v == 0 ? 300 : min(420, max(240, v)) }
         set { store.set(min(420, max(240, newValue)), forKey: "height") }
     }
+    static var theme: KeyboardTheme {
+        get { KeyboardTheme(rawValue: store.string(forKey: "theme") ?? "") ?? .reference }
+        set { store.set(newValue.rawValue, forKey: "theme") }
+    }
     static var correction: Bool { get { store.object(forKey: "correction") as? Bool ?? true } set { store.set(newValue, forKey: "correction") } }
     static var swipe: Bool { get { store.object(forKey: "swipe") as? Bool ?? true } set { store.set(newValue, forKey: "swipe") } }
     static var popups: Bool { get { store.object(forKey: "popups") as? Bool ?? true } set { store.set(newValue, forKey: "popups") } }

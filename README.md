@@ -109,3 +109,11 @@ production pages and checks their measured geometry; see
 translation is available from the translate button. The microphone button shows
 system-dictation instructions because extensions have no direct microphone access.
 This does not establish pixel-exact reproduction or Gboard prediction parity.
+
+### Optional Liquid Glass
+
+Choose **Liquid Glass** under **Keyboard Settings → Appearance**, or in the host
+app. Reference dark remains available with the same layout. Glass follows the
+phone's light/dark appearance, uses native iOS glass material on iOS 26+, and
+keeps all typing features. Reduce Transparency uses opaque keys. Screenshot
+assets for both glass appearances are included with verified releases.

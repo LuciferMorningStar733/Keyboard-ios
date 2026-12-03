@@ -7,6 +7,14 @@ final class KeyboardCanvas: UIView {
     var shifted = false { didSet { rebuildAccessibility(); setNeedsDisplay() } }
     var capsLocked = false
     var returnLabel = "↵"
+    var theme: KeyboardTheme = .reference {
+        didSet {
+            isOpaque = theme == .reference
+            backgroundColor = theme == .reference ? background : .clear
+            accessibilityLabel = "Keyboard · " + theme.title
+            setNeedsDisplay()
+        }
+    }
     var popups = true
     var swipeEnabled = true
     var onKey: ((String) -> Void)?
@@ -28,16 +36,21 @@ final class KeyboardCanvas: UIView {
     private let background = UIColor(red: 0.10, green: 0.11, blue: 0.14, alpha: 1)
     private let normal = UIColor(red: 0.23, green: 0.25, blue: 0.29, alpha: 1)
     private let special = UIColor(red: 0.28, green: 0.29, blue: 0.36, alpha: 1)
-    private let ink = UIColor(red: 0.88, green: 0.92, blue: 0.98, alpha: 1)
+    private var ink: UIColor { theme == .glass ? .label : AndroidStyle.ink }
     override init(frame: CGRect) {
         super.init(frame: frame)
         isMultipleTouchEnabled = true; isOpaque = true
         backgroundColor = background
         accessibilityIdentifier = "keyboardCanvas"
         rebuildAccessibility()
+        NotificationCenter.default.addObserver(self,selector:#selector(appearanceChanged),name:UIAccessibility.reduceTransparencyStatusDidChangeNotification,object:nil)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
-    deinit { repeatTimer?.invalidate() }
+    deinit { repeatTimer?.invalidate(); NotificationCenter.default.removeObserver(self) }
+    @objc private func appearanceChanged() { setNeedsDisplay() }
+    override func traitCollectionDidChange(_ previousTraitCollection: UITraitCollection?) {
+        super.traitCollectionDidChange(previousTraitCollection); setNeedsDisplay()
+    }
     private var specs: [KeySpec] { ReferenceLayout.keys(page) }
     private func cell(_ k: KeySpec) -> CGRect {
         CGRect(x: k.x * bounds.width, y: k.y * bounds.height, width: k.width * bounds.width, height: k.height * bounds.height)
@@ -78,11 +91,13 @@ final class KeyboardCanvas: UIView {
         }
     }
     override func draw(_ rect: CGRect) {
-        background.setFill(); UIRectFill(bounds)
+        if theme == .reference { background.setFill(); UIRectFill(bounds) }
+        else { UIGraphicsGetCurrentContext()?.clear(bounds) }
         let active = Set(fingers.values.map(\.key))
         if page == .numeric {
-            special.setFill()
-            UIBezierPath(roundedRect: CGRect(x: bounds.width*0.005, y: bounds.height*0.009, width: bounds.width*0.13, height: bounds.height*(0.825-0.018)), cornerRadius: 7).fill()
+            let r = CGRect(x: bounds.width*0.005, y: bounds.height*0.009, width: bounds.width*0.13, height: bounds.height*(0.825-0.018))
+            if theme == .glass { drawGlassKey(r, special: true, active: false, radius: 12) }
+            else { special.setFill(); UIBezierPath(roundedRect:r,cornerRadius:7).fill() }
             ink.withAlphaComponent(0.6).setStroke()
             let line = UIBezierPath(); line.move(to: CGPoint(x: bounds.width * 0.14 - 7, y: 12)); line.addLine(to: CGPoint(x: bounds.width * 0.14 - 7, y: bounds.height * 0.50)); line.lineWidth = 1; line.stroke()
         }
@@ -92,7 +107,8 @@ final class KeyboardCanvas: UIView {
             (active.contains(k.value) ? UIColor(red: 0.42, green: 0.47, blue: 0.58, alpha: 1) : isSpecial ? special : normal).setFill()
             let round = ["?123", "ABC", "return"].contains(k.value) ? r.height / 2 : 7.0
             if !(page == .numeric && k.x == 0 && k.y < 0.825 && !active.contains(k.value)) {
-                UIBezierPath(roundedRect: r, cornerRadius: round).fill()
+                if theme == .glass { drawGlassKey(r, special: isSpecial, active: active.contains(k.value), radius: max(round, 12)) }
+                else { UIBezierPath(roundedRect: r, cornerRadius: round).fill() }
             }
             var symbol: String?
             switch k.value {
@@ -107,7 +123,16 @@ final class KeyboardCanvas: UIView {
             let scale = min(bounds.width / 428, bounds.height / 244)
             if let symbol = symbol {
                 let side = min(r.width - 8, r.height - 8, 32 * scale)
-                AndroidStyle.icon(symbol, size: side).draw(in: CGRect(x: r.midX - side / 2, y: r.midY - side / 2, width: side, height: side))
+                var image = AndroidStyle.icon(symbol, size: side)
+                if theme == .glass {
+                    let names = ["shift":"shift", "shift.fill":"shift.fill", "delete":"delete.left", "emoji":"face.smiling", "search":"magnifyingglass", "return":"return"]
+                    if let name = names[symbol], let native = UIImage(systemName:name,withConfiguration:UIImage.SymbolConfiguration(pointSize:side*0.82,weight:.regular)) {
+                        image = native.withTintColor(ink,renderingMode:.alwaysOriginal)
+                    } else { image = image.withTintColor(ink,renderingMode:.alwaysOriginal) }
+                }
+                let fit = min(side/image.size.width,side/image.size.height)
+                let size = CGSize(width:image.size.width*fit,height:image.size.height*fit)
+                image.draw(in:CGRect(x:r.midX-size.width/2,y:r.midY-size.height/2,width:size.width,height:size.height))
             } else if k.value == "numeric" {
                 let size = 14 * scale, h = 15 * scale
                 drawText("1 2", in: CGRect(x:r.minX,y:r.midY-h,width:r.width,height:h),size:size)
@@ -127,15 +152,35 @@ final class KeyboardCanvas: UIView {
             if popups, f.key.count == 1, !f.repeated, let spec = specs.first(where: { $0.value == f.key }) {
                 let cell = cell(spec)
                 let r = CGRect(x: min(max(cell.midX - 24, 1), bounds.width - 49), y: max(0, cell.minY - 49), width: 48, height: 58)
-                UIColor(red: 0.40, green: 0.44, blue: 0.53, alpha: 1).setFill()
-                UIBezierPath(roundedRect: r, cornerRadius: 10).fill()
+                if theme == .glass { drawGlassKey(r,special:false,active:true,radius:12) }
+                else { UIColor(red:0.40,green:0.44,blue:0.53,alpha:1).setFill(); UIBezierPath(roundedRect:r,cornerRadius:10).fill() }
                 drawText(label(f.key), in: r, size: 31)
             }
         }
     }
+    private func drawGlassKey(_ rect: CGRect, special: Bool, active: Bool, radius: CGFloat) {
+        let path = UIBezierPath(roundedRect:rect,cornerRadius:radius)
+        let dark = traitCollection.userInterfaceStyle == .dark
+        guard let context = UIGraphicsGetCurrentContext() else { return }
+        if UIAccessibility.isReduceTransparencyEnabled {
+            (active ? UIColor.tertiarySystemFill : UIColor.secondarySystemBackground).setFill(); path.fill()
+        } else {
+            context.saveGState()
+            context.setShadow(offset:CGSize(width:0,height:1),blur:2,color:UIColor.black.withAlphaComponent(dark ? 0.18 : 0.08).cgColor)
+            UIColor.white.withAlphaComponent(dark ? 0.055 : 0.32).setFill(); path.fill()
+            context.restoreGState(); context.saveGState(); path.addClip()
+            let top = active ? UIColor.systemBlue.withAlphaComponent(dark ? 0.46 : 0.28) : UIColor.white.withAlphaComponent(dark ? (special ? 0.20 : 0.13) : (special ? 0.45 : 0.70))
+            let bottom = active ? UIColor.systemBlue.withAlphaComponent(0.18) : UIColor.white.withAlphaComponent(dark ? 0.025 : 0.20)
+            if let gradient = CGGradient(colorsSpace:CGColorSpaceCreateDeviceRGB(),colors:[top.cgColor,bottom.cgColor] as CFArray,locations:[0,1]) {
+                context.drawLinearGradient(gradient,start:CGPoint(x:rect.midX,y:rect.minY),end:CGPoint(x:rect.midX,y:rect.maxY),options:[])
+            }
+            context.restoreGState()
+        }
+        UIColor.white.withAlphaComponent(dark ? 0.22 : 0.75).setStroke(); path.lineWidth = 0.6; path.stroke()
+    }
     private func drawText(_ text: String, in rect: CGRect, size: CGFloat) {
         let style = NSMutableParagraphStyle(); style.alignment = .center
-        let attr: [NSAttributedString.Key: Any] = [.font: AndroidStyle.font(size), .foregroundColor: ink, .paragraphStyle: style]
+        let attr: [NSAttributedString.Key: Any] = [.font: theme == .glass ? UIFont.systemFont(ofSize:size,weight:.regular) : AndroidStyle.font(size), .foregroundColor: ink, .paragraphStyle: style]
         let s = text as NSString
         let h = s.boundingRect(with: CGSize(width: rect.width, height: 100), options: .usesLineFragmentOrigin, attributes: attr, context: nil).height
         s.draw(in: CGRect(x: rect.minX, y: rect.midY - h / 2, width: rect.width, height: h + 2), withAttributes: attr)

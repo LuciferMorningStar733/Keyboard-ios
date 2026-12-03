@@ -25,3 +25,22 @@ height against photo measurements with a 1.8% keyboard-width tolerance. This is 
 geometry check, **not** proof of pixel identity, calibrated colours, Gboard model
 parity, or device-level typing reliability. The references have camera distortion
 and glare. Release evidence contains `layout-verification.json` and test PNGs.
+
+## Optional Liquid Glass appearance
+
+Reference dark remains the default. The host and keyboard settings offer Liquid
+Glass, which follows iOS light/dark appearance. On iOS 26+ it uses one native
+`UIGlassEffect` backdrop; older systems use a material blur. Its backing colours
+are contained inside the keyboard extension; it does not capture the host app.
+Keys use translucent gradient fills, fine rims, system typography and native
+control glyphs. Rendering shares the original multitouch canvas, ordering,
+correction worker and geometric key specifications. There are no per-key blur
+views or continuous animations. Reduce Transparency removes the compositor
+material and uses opaque key fills. Input processing never waits for animations.
+
+UI tests compare all 44 alphabet touch frames before and after theme switching,
+exercise real correction and numeric typing in light and dark glass, capture all
+three pages in each appearance, and check persistence across relaunch. Clipboard
+import, pin survival after clearing unpinned entries, paste and persistence are
+also tested in the host production-surface harness. This still does not test
+signed-extension entitlements or iOS cross-app lifecycle on a physical phone.

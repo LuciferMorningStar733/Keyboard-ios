@@ -11,6 +11,16 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UINavigationController(rootViewController: SettingsController())
+        #if DEBUG
+        let args = ProcessInfo.processInfo.arguments
+        if args.contains("--reset-keyboard-settings") { KeyboardSettings.theme = .reference; KeyboardSettings.height = 300 }
+        if args.contains("--appearance-dark") { window.overrideUserInterfaceStyle = .dark }
+        if args.contains("--appearance-light") { window.overrideUserInterfaceStyle = .light }
+        if args.contains("--clipboard-fixture") {
+            UserDefaults.standard.removeObject(forKey:"clipboard"); KeyboardSettings.store.removeObject(forKey:"clipboard")
+            UIPasteboard.general.string = "Clipboard verification"
+        }
+        #endif
         self.window = window; window.makeKeyAndVisible()
     }
 }
@@ -20,6 +30,11 @@ final class SettingsController: UIViewController {
     private let api = UITextField()
     private let model = UITextField()
     private var preview: KeyboardController?
+    private var themeControl: UISegmentedControl?
+    override func viewWillAppear(_ animated: Bool) {
+        super.viewWillAppear(animated)
+        themeControl?.selectedSegmentIndex = KeyboardTheme.allCases.firstIndex(of:KeyboardSettings.theme) ?? 0
+    }
     override func viewDidLoad() {
         super.viewDidLoad(); title = "Rahman Keyboard"; view.backgroundColor = .systemBackground
         let scroll = UIScrollView(); scroll.translatesAutoresizingMaskIntoConstraints = false; view.addSubview(scroll)
@@ -32,6 +47,15 @@ final class SettingsController: UIViewController {
         }
         stack.addArrangedSubview(label("1. Open iPhone Settings → General → Keyboard → Keyboards → Add New Keyboard → Rahman Keyboard.\n2. In any supported app, hold the globe and choose Rahman Keyboard.\n3. Full Access is optional for offline typing. Enable it for clipboard import and Gemini."))
         stack.addArrangedSubview(button("Open app settings", "openSettings") { if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) } })
+        stack.addArrangedSubview(label("Keyboard appearance"))
+        let themes = UISegmentedControl(items:KeyboardTheme.allCases.map(\.title))
+        themes.selectedSegmentIndex = KeyboardTheme.allCases.firstIndex(of:KeyboardSettings.theme) ?? 0
+        themes.accessibilityIdentifier = "hostThemePicker"; themeControl = themes
+        themes.addAction(UIAction { [weak themes] _ in
+            guard let themes = themes else { return }
+            KeyboardSettings.theme = KeyboardTheme.allCases[themes.selectedSegmentIndex]
+        },for:.valueChanged)
+        stack.addArrangedSubview(themes)
         stack.addArrangedSubview(label("Try the installed keyboard here:"))
         text.font = .systemFont(ofSize: 20); text.layer.borderWidth = 1; text.layer.borderColor = UIColor.separator.cgColor; text.layer.cornerRadius = 10
         text.autocorrectionType = .default; text.accessibilityIdentifier = "typingField"; text.heightAnchor.constraint(equalToConstant: 120).isActive = true; stack.addArrangedSubview(text)
@@ -47,7 +71,7 @@ final class SettingsController: UIViewController {
             alert.addAction(UIAlertAction(title: "OK", style: .default)); self.present(alert, animated: true)
         })
         stack.addArrangedSubview(button("Open-source credits", "credits") { [weak self] in
-            let notices = ["LEXICON-NOTICE", "BIGRAM-NOTICE"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n\n")
+            let notices = ["LEXICON-NOTICE", "BIGRAM-NOTICE", "ROBOTO-NOTICE"].compactMap { Bundle.main.url(forResource: $0, withExtension: "txt") }.compactMap { try? String(contentsOf: $0, encoding: .utf8) }.joined(separator: "\n\n")
             let alert = UIAlertController(title: "Open-source credits", message: "Application code: MIT.\n\n" + notices, preferredStyle: .alert)
             alert.addAction(UIAlertAction(title: "Done", style: .default)); self?.present(alert, animated: true)
         })
@@ -81,7 +105,7 @@ final class PreviewController: UIViewController {
         }
         bridge.fullAccess = { true }
         if ProcessInfo.processInfo.arguments.contains("--reference-search") {
-            KeyboardSettings.height = 300
+            KeyboardSettings.height = 300; KeyboardSettings.theme = .reference
             bridge.returnLabel = { "search" }; bridge.allowsCapitalization = { false }
             text.text = "00"
         }
